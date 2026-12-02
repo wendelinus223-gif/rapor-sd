@@ -10,7 +10,7 @@ const MAPEL_KOLOM_A = [
 const MAPEL_KOLOM_B = [
     'Seni Budaya dan Prakarya (SBdP)',
     'Pendidikan Jasmani, Olahraga dan Kesehatan (PJOK)',
-    'Muatan Lokal (Bahasa Daerah/Tenun Lokal)'
+    'Muatan Lokal (Bahasa Daerah - Tenun Lokal)'
 ];
 
 const ALL_MAPEL_HEADER = [...MAPEL_KOLOM_A, ...MAPEL_KOLOM_B];
@@ -75,7 +75,7 @@ const DEFAULT_SCHOOL_DATA = {
                 'IPAS': { kkm: 70, uh1: 75, uh2: 75, uh3: 75, uts: 75, uas: 75, nilai: 75 },
                 'Seni Budaya dan Prakarya (SBdP)': { kkm: 70, uh1: 65, uh2: 65, uh3: 65, uts: 65, uas: 65, nilai: 65 },
                 'Pendidikan Jasmani, Olahraga dan Kesehatan (PJOK)': { kkm: 70, uh1: 80, uh2: 80, uh3: 80, uts: 80, uas: 80, nilai: 80 },
-                'Muatan Lokal (Bahasa Daerah/Tenun Lokal)': { kkm: 70, uh1: 90, uh2: 90, uh3: 90, uts: 90, uas: 90, nilai: 90 }
+                'Muatan Lokal (Bahasa Daerah - Tenun Lokal)': { kkm: 70, uh1: 90, uh2: 90, uh3: 90, uts: 90, uas: 90, nilai: 90 }
             },
             ekstra: [
                 { nama: 'Pramuka', predikat: 'A', ket: 'Sangat aktif dalam kegiatan kepramukaan' },
@@ -96,13 +96,38 @@ const DEFAULT_MULTI_DB = {
     }
 };
 
-// Fungsi normalisasi struktur data (mencegah error array kosong yang dihapus Firebase)
+// Pembersih karakter terlarang pada key objek untuk Firebase (., #, $, /, [, ])
+function sanitizeFirebaseKeys(obj) {
+    if (Array.isArray(obj)) {
+        return obj.map(item => sanitizeFirebaseKeys(item));
+    } else if (obj !== null && typeof obj === 'object') {
+        const cleanObj = {};
+        Object.keys(obj).forEach(key => {
+            const safeKey = key.replace(/[.#$\/\[\]]/g, ' - ').replace(/\s+/g, ' ').trim();
+            cleanObj[safeKey] = sanitizeFirebaseKeys(obj[key]);
+        });
+        return cleanObj;
+    }
+    return obj;
+}
+
+// Fungsi normalisasi struktur data
 function normalizeSchoolData(schoolObj, npsnKey) {
     if (!schoolObj) return null;
     if (!schoolObj.auth) schoolObj.auth = { pass: 'raporsd', changed: true };
     if (!schoolObj.sekolah) schoolObj.sekolah = { namaSekolah: 'Sekolah', npsn: npsnKey };
     if (!Array.isArray(schoolObj.siswa)) schoolObj.siswa = [];
-    if (!Array.isArray(schoolObj.nilai)) schoolObj.nilai = [];
+    if (!Array.isArray(schoolObj.nilai)) {
+        schoolObj.nilai = [];
+    } else {
+        // Migrasi key mapel lama yang mengandung '/'
+        schoolObj.nilai.forEach(n => {
+            if (n && n.mapel && n.mapel['Muatan Lokal (Bahasa Daerah/Tenun Lokal)']) {
+                n.mapel['Muatan Lokal (Bahasa Daerah - Tenun Lokal)'] = n.mapel['Muatan Lokal (Bahasa Daerah/Tenun Lokal)'];
+                delete n.mapel['Muatan Lokal (Bahasa Daerah/Tenun Lokal)'];
+            }
+        });
+    }
     if (!Array.isArray(schoolObj.wali)) {
         schoolObj.wali = KELAS_LIST.map((k, i) => ({
             kelas: k,
@@ -140,12 +165,17 @@ if (typeof realDB !== 'undefined') {
         const val = snapshot.val();
         if (val && val.schools) {
             Object.keys(val.schools).forEach(k => normalizeSchoolData(val.schools[k], k));
+            // Gabungkan sekolah baru yang mungkin baru dibuat di localStorage sebelum tersinkron
+            Object.keys(multiDb.schools).forEach(localNpsn => {
+                if (!val.schools[localNpsn]) {
+                    val.schools[localNpsn] = multiDb.schools[localNpsn];
+                }
+            });
             multiDb = val;
             localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
             if (currentNpsn && multiDb.schools[currentNpsn]) {
                 db = multiDb.schools[currentNpsn];
             }
-            // Render ulang hanya pada pemuatan pertama dari cloud agar tidak mengganggu saat mengetik
             if (!isFirebaseLoaded && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
                 isFirebaseLoaded = true;
                 checkAuth();
@@ -166,6 +196,7 @@ function saveDB() {
         normalizeSchoolData(db, currentNpsn);
         multiDb.schools[currentNpsn] = db;
     }
+    multiDb = sanitizeFirebaseKeys(multiDb);
     localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
 
     if (typeof realDB !== 'undefined') {
@@ -319,6 +350,7 @@ if (formLoginEl) {
                     sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
                     
                     db = schoolAcc;
+                    saveDB();
                     checkAuth();
                     renderView();
                     return;
@@ -882,7 +914,7 @@ function initWaliTable() {
                     <input ${isPassHidden} id="wali-pass-${idx}" value="${w.pass}" ${isDisabled} class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-amber-300 font-bold text-xs">
                 </td>
                 <td class="p-3 text-center">
-                    <button onclick="saveWali(${idx})" ${isDisabled} class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded">
+                    <button type="button" onclick="saveWali(${idx})" ${isDisabled} class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded">
                         Simpan
                     </button>
                 </td>
@@ -1195,7 +1227,7 @@ function loadRaporEditor() {
     const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
 
     const btnCetakRapor = currentUserRole === 'admin'
-        ? `<button onclick="printRaporF4()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+        ? `<button type="button" onclick="printRaporF4()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
                 <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Rapor (F4)
            </button>`
         : `<span class="px-3 py-1.5 bg-slate-800 text-slate-400 text-xs rounded-lg border border-slate-700">Pencetakan oleh Admin Sekolah</span>`;
@@ -1241,13 +1273,13 @@ function loadRaporEditor() {
                 </span>
             </div>
             <div class="flex items-center gap-2">
-                <button onclick="saveRaporNilai()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+                <button type="button" onclick="saveRaporNilai()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
                     <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan
                 </button>
-                <button onclick="resetRaporNilai()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+                <button type="button" onclick="resetRaporNilai()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
                     <i data-lucide="edit-2" class="w-3.5 h-3.5"></i> Edit / Reset
                 </button>
-                <button onclick="deleteRaporNilai()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+                <button type="button" onclick="deleteRaporNilai()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus
                 </button>
                 ${btnCetakRapor}
