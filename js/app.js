@@ -21,30 +21,30 @@ const DEFAULT_SCHOOL_DATA = {
     auth: { pass: 'raporsd', changed: true },
     sekolah: {
         pemerintahYayasan: 'PEMERINTAH KABUPATEN TIMOR TENGAH SELATAN',
-        namaSekolah: 'SDK. YASWARI LETEMNEO',
-        npsn: '50300469',
-        alamat: 'Jl. Letemneo-Nunuhkniti',
+        namaSekolah: 'SD NEGERI 1 SOE',
+        npsn: '50102030',
+        alamat: 'Jl. Ahmad Yani No. 12',
         kodePosTelp: '85511 / (0388) 21001',
-        desaKelurahan: 'Nunuhkniti',
-        kecamatan: 'Fautmolo',
+        desaKelurahan: 'Soe',
+        kecamatan: 'Kota Soe',
         kabupaten: 'Timor Tengah Selatan',
         provinsi: 'Nusa Tenggara Timur',
-        website: 'www.sdkyswl.sch.id',
-        email: 'sdkatyas@gmail.com',
+        website: 'www.sdn1soe.sch.id',
+        email: 'info@sdn1soe.sch.id',
         logoUrl: 'assets/img/logo-tutwuri.png',
         tahunAjaran: '2026/2027',
         semester: '2 (Genap)',
-        kepsekNama: 'Yunri Katarina Snae, S.Pd',
+        kepsekNama: 'Drs. Yosafat T., M.Pd',
         kepsekNip: '19680512 199303 1 005',
-        tempatTanggalCetak: 'Letemneo, 19 Juni 2027'
+        tempatTanggalCetak: 'Soe, 19 Juni 2027'
     },
     wali: [
-        { kelas: 'I', nama: 'Yuliana Naihelly, S.Pd', nip: '19820101 200501 2 001', username: '50102030-I', pass: 'wali1' },
-        { kelas: 'II', nama: 'Cinri Mone, S.Pd', nip: '19850202 200801 1 002', username: '50102030-II', pass: 'wali2' },
-        { kelas: 'III', nama: 'Elias Seran Nahak', nip: '19890303 201101 2 003', username: '50102030-III', pass: 'wali3' },
-        { kelas: 'IV', nama: 'Raimundus Mone, S.Pd', nip: '19900404 201401 1 004', username: '50102030-IV', pass: 'wali4' },
-        { kelas: 'V', nama: 'Imelda Taek', nip: '19920505 201701 2 005', username: '50102030-V', pass: 'wali5' },
-        { kelas: 'VI', nama: 'Sari Baja Oru', nip: '19900606 202001 1 006', username: '50102030-VI', pass: 'wali6' }
+        { kelas: 'I', nama: 'Maria B, S.Pd', nip: '19820101 200501 2 001', username: '50102030-I', pass: 'wali1' },
+        { kelas: 'II', nama: 'Stefanus N, S.Pd', nip: '19850202 200801 1 002', username: '50102030-II', pass: 'wali2' },
+        { kelas: 'III', nama: 'Anatolia K, S.Pd', nip: '19890303 201101 2 003', username: '50102030-III', pass: 'wali3' },
+        { kelas: 'IV', nama: 'Petrus S, S.Pd', nip: '19900404 201401 1 004', username: '50102030-IV', pass: 'wali4' },
+        { kelas: 'V', nama: 'Yustina L, S.Pd', nip: '19920505 201701 2 005', username: '50102030-V', pass: 'wali5' },
+        { kelas: 'VI', nama: 'Wendelinus Christo Snae, SE', nip: '19900606 202001 1 006', username: '50102030-VI', pass: 'wali6' }
     ],
     siswa: [
         {
@@ -97,6 +97,10 @@ const DEFAULT_MULTI_DB = {
 };
 
 let multiDb = JSON.parse(localStorage.getItem('RAPOR_SD_MULTI_DB')) || DEFAULT_MULTI_DB;
+if (!multiDb || !multiDb.schools) {
+    multiDb = DEFAULT_MULTI_DB;
+}
+
 let currentNpsn = sessionStorage.getItem('RAPOR_CURRENT_NPSN') || null;
 
 // Sesi Multi-Role User
@@ -106,11 +110,37 @@ let currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
 // Pointer 'db' mengarah pada sekolah yang sedang login
 let db = (currentNpsn && multiDb.schools[currentNpsn]) ? multiDb.schools[currentNpsn] : null;
 
+// === FIREBASE REALTIME SINKRONISASI (JIKA TERHUBUNG) ===
+if (typeof realDB !== 'undefined') {
+    realDB.ref('multiDb').on('value', (snapshot) => {
+        const val = snapshot.val();
+        if (val && val.schools) {
+            multiDb = val;
+            localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
+            if (currentNpsn && multiDb.schools[currentNpsn]) {
+                db = multiDb.schools[currentNpsn];
+            }
+            if (sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
+                checkAuth();
+                if (db) renderView();
+            }
+        } else {
+            saveDB();
+        }
+    });
+}
+
 function saveDB() {
     if (currentNpsn && db) {
         multiDb.schools[currentNpsn] = db;
     }
     localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
+
+    if (typeof realDB !== 'undefined') {
+        realDB.ref('multiDb').set(multiDb).catch(err => {
+            console.error("Gagal menyimpan ke Firebase:", err);
+        });
+    }
 }
 
 let currentTab = 'dashboard';
@@ -119,46 +149,55 @@ let selectedKelasFilter = 'SEMUA';
 
 // === INISIALISASI APLIKASI ===
 document.addEventListener('DOMContentLoaded', () => {
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
     checkAuth();
     if (db) renderView();
 });
 
 function checkAuth() {
     const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN');
-    if (loggedIn === 'true' && currentNpsn && multiDb.schools[currentNpsn]) {
+    if (loggedIn === 'true' && currentNpsn && multiDb.schools && multiDb.schools[currentNpsn]) {
         db = multiDb.schools[currentNpsn];
+        if (!db.siswa) db.siswa = [];
+        if (!db.nilai) db.nilai = [];
         
         currentUserRole = sessionStorage.getItem('RAPOR_USER_ROLE') || 'admin';
         currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
 
-        if (!db.wali[0].username) {
+        if (Array.isArray(db.wali)) {
+            let updated = false;
             db.wali.forEach(w => {
-                w.username = `${db.sekolah.npsn}-${w.kelas}`;
-                w.pass = `wali${w.kelas.toLowerCase()}`;
+                if (!w.username) {
+                    w.username = `${db.sekolah.npsn || currentNpsn}-${w.kelas}`;
+                    updated = true;
+                }
+                if (!w.pass) {
+                    w.pass = `wali${w.kelas.toLowerCase()}`;
+                    updated = true;
+                }
             });
-            saveDB();
+            if (updated) saveDB();
         }
 
         if (currentUserRole === 'wali' && currentWaliKelas) {
             selectedKelasFilter = currentWaliKelas;
         }
 
-        document.getElementById('login-modal').classList.add('hidden');
-        document.getElementById('main-app').classList.remove('hidden');
+        document.getElementById('login-modal')?.classList.add('hidden');
+        document.getElementById('main-app')?.classList.remove('hidden');
         
         const userDisplay = document.getElementById('user-display');
         if (userDisplay) {
             if (currentUserRole === 'admin') {
                 userDisplay.innerHTML = `${db.sekolah.namaSekolah} <span class="px-1.5 py-0.5 text-[9px] bg-blue-500/20 text-blue-300 rounded font-bold">Admin Sekolah</span>`;
             } else {
-                const wObj = db.wali.find(w => w.kelas === currentWaliKelas);
+                const wObj = db.wali ? db.wali.find(w => w.kelas === currentWaliKelas) : null;
                 userDisplay.innerHTML = `${wObj ? wObj.nama : 'Wali Kelas'} <span class="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-300 rounded font-bold">Wali Kelas ${currentWaliKelas}</span>`;
             }
         }
     } else {
-        document.getElementById('login-modal').classList.remove('hidden');
-        document.getElementById('main-app').classList.add('hidden');
+        document.getElementById('login-modal')?.classList.remove('hidden');
+        document.getElementById('main-app')?.classList.add('hidden');
     }
 }
 
@@ -174,7 +213,7 @@ function toggleRegisterModal(show) {
         if (regModal) regModal.classList.add('hidden');
         if (loginModal) loginModal.classList.remove('hidden');
     }
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 function handleRegister(e) {
@@ -182,6 +221,8 @@ function handleRegister(e) {
     const npsn = document.getElementById('reg-npsn').value.trim();
     const namaSekolah = document.getElementById('reg-nama').value.trim();
     const password = document.getElementById('reg-pass').value.trim();
+
+    if (!multiDb.schools) multiDb.schools = {};
 
     if (multiDb.schools[npsn]) {
         alert('NPSN Sekolah sudah terdaftar!');
@@ -221,74 +262,109 @@ function handleRegister(e) {
         nilai: []
     };
 
-    localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
+    saveDB();
     alert(`Sekolah ${namaSekolah} berhasil didaftarkan!`);
     
-    document.getElementById('form-register').reset();
+    document.getElementById('form-register')?.reset();
     toggleRegisterModal(false);
-    document.getElementById('login-user').value = npsn;
+    const loginUserEl = document.getElementById('login-user');
+    if (loginUserEl) loginUserEl.value = npsn;
 }
 
-document.getElementById('form-login').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const userInput = document.getElementById('login-user').value.trim();
-    const passInput = document.getElementById('login-pass').value.trim();
+// === PERBAIKAN PROSES LOGIN (ANTI-CRASH & RESPONSIF) ===
+const formLoginEl = document.getElementById('form-login');
+if (formLoginEl) {
+    formLoginEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        try {
+            const userInput = (document.getElementById('login-user')?.value || '').trim();
+            const passInput = (document.getElementById('login-pass')?.value || '').trim();
 
-    if (multiDb.schools[userInput]) {
-        const schoolAcc = multiDb.schools[userInput];
-        if (passInput === schoolAcc.auth.pass) {
-            currentNpsn = userInput;
-            currentUserRole = 'admin';
-            currentWaliKelas = null;
-            selectedKelasFilter = 'SEMUA';
+            if (!userInput || !passInput) {
+                alert('Harap isi Username dan Password terlebih dahulu!');
+                return;
+            }
 
-            sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
-            sessionStorage.setItem('RAPOR_USER_ROLE', 'admin');
-            sessionStorage.removeItem('RAPOR_WALI_KELAS');
-            sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
-            
-            db = multiDb.schools[currentNpsn];
-            checkAuth();
-            renderView();
-            return;
-        } else {
-            alert('Password Admin Sekolah salah!');
-            return;
-        }
-    }
+            if (!multiDb || !multiDb.schools) {
+                multiDb = DEFAULT_MULTI_DB;
+            }
 
-    let waliFound = false;
-    Object.keys(multiDb.schools).forEach(npsnKey => {
-        const school = multiDb.schools[npsnKey];
-        if (school.wali) {
-            const wObj = school.wali.find(w => w.username.toLowerCase() === userInput.toLowerCase());
-            if (wObj) {
-                waliFound = true;
-                if (wObj.pass === passInput) {
-                    currentNpsn = npsnKey;
-                    currentUserRole = 'wali';
-                    currentWaliKelas = wObj.kelas;
-                    selectedKelasFilter = wObj.kelas;
+            // 1. Cek Login Admin Sekolah (NPSN)
+            if (multiDb.schools[userInput]) {
+                const schoolAcc = multiDb.schools[userInput];
+                if (schoolAcc.auth && String(passInput) === String(schoolAcc.auth.pass)) {
+                    currentNpsn = userInput;
+                    currentUserRole = 'admin';
+                    currentWaliKelas = null;
+                    selectedKelasFilter = 'SEMUA';
 
                     sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
-                    sessionStorage.setItem('RAPOR_USER_ROLE', 'wali');
-                    sessionStorage.setItem('RAPOR_WALI_KELAS', currentWaliKelas);
+                    sessionStorage.setItem('RAPOR_USER_ROLE', 'admin');
+                    sessionStorage.removeItem('RAPOR_WALI_KELAS');
                     sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
-
+                    
                     db = multiDb.schools[currentNpsn];
                     checkAuth();
                     renderView();
+                    return;
                 } else {
-                    alert('Password Wali Kelas salah!');
+                    alert('Password Admin Sekolah salah!');
+                    return;
                 }
             }
+
+            // 2. Cek Login Wali Kelas (NPSN-KELAS atau KELAS)
+            let waliFound = false;
+            let passwordMatch = false;
+
+            Object.keys(multiDb.schools).forEach(npsnKey => {
+                if (passwordMatch) return;
+                const school = multiDb.schools[npsnKey];
+                
+                if (school && Array.isArray(school.wali)) {
+                    const wObj = school.wali.find(w => {
+                        if (!w) return false;
+                        const uname = w.username ? String(w.username).trim().toLowerCase() : `${npsnKey}-${w.kelas}`.toLowerCase();
+                        const kls = w.kelas ? String(w.kelas).trim().toLowerCase() : '';
+                        return uname === userInput.toLowerCase() || kls === userInput.toLowerCase();
+                    });
+
+                    if (wObj) {
+                        waliFound = true;
+                        if (String(wObj.pass || '').trim() === passInput) {
+                            passwordMatch = true;
+                            currentNpsn = npsnKey;
+                            currentUserRole = 'wali';
+                            currentWaliKelas = wObj.kelas;
+                            selectedKelasFilter = wObj.kelas;
+
+                            sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
+                            sessionStorage.setItem('RAPOR_USER_ROLE', 'wali');
+                            sessionStorage.setItem('RAPOR_WALI_KELAS', currentWaliKelas);
+                            sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
+
+                            db = multiDb.schools[currentNpsn];
+                            checkAuth();
+                            renderView();
+                        }
+                    }
+                }
+            });
+
+            if (waliFound && !passwordMatch) {
+                alert('Password Wali Kelas salah! Periksa kembali huruf besar/kecil password Anda.');
+                return;
+            }
+
+            if (!waliFound) {
+                alert('Username tidak ditemukan! Gunakan format: NPSN-KELAS (Contoh: 50102030-I)');
+            }
+        } catch (err) {
+            console.error("Login Error:", err);
+            alert("Terjadi kesalahan saat memproses login: " + err.message);
         }
     });
-
-    if (!waliFound) {
-        alert('Username atau Password tidak ditemukan!');
-    }
-});
+}
 
 function logout() {
     sessionStorage.clear();
@@ -303,15 +379,17 @@ async function switchTab(tabId) {
 
     currentTab = tabId;
     const container = document.getElementById('content-container');
-    container.classList.remove('morph-active');
-    container.classList.add('morph-enter');
+    if (container) {
+        container.classList.remove('morph-active');
+        container.classList.add('morph-enter');
 
-    setTimeout(() => {
-        renderView();
-        container.classList.remove('morph-enter');
-        container.classList.add('morph-active');
-        lucide.createIcons();
-    }, 200);
+        setTimeout(() => {
+            renderView();
+            container.classList.remove('morph-enter');
+            container.classList.add('morph-active');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }, 200);
+    }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.className = 'tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all';
@@ -331,7 +409,7 @@ function calculateRanksForKelas(kelasTarget) {
     const siswaInKelas = db.siswa.filter(s => s.kelas === kelasTarget);
     
     const siswaTotals = siswaInKelas.map(siswa => {
-        const nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn);
+        const nilaiObj = db.nilai ? db.nilai.find(n => n.nisn === siswa.nisn) : null;
         let total = 0;
         let count = 0;
         if (nilaiObj && nilaiObj.mapel) {
@@ -368,7 +446,7 @@ function checkKelengkapanSiswa(siswa) {
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
     const listMapel = isKelasTinggi ? [...MAPEL_KOLOM_A, ...MAPEL_KOLOM_B] : [...MAPEL_KOLOM_A.filter(m => m !== 'IPAS'), ...MAPEL_KOLOM_B];
     
-    const nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn);
+    const nilaiObj = db.nilai ? db.nilai.find(n => n.nisn === siswa.nisn) : null;
     if (!nilaiObj || !nilaiObj.mapel) return { status: false, persentase: 0 };
 
     let terisi = 0;
@@ -398,6 +476,8 @@ async function loadView(fileName) {
 async function renderView() {
     if (!db) return;
     const container = document.getElementById('content-container');
+    if (!container) return;
+
     switch (currentTab) {
         case 'dashboard': 
             container.innerHTML = await loadView('dashboard.html');
@@ -433,7 +513,7 @@ async function renderView() {
             container.innerHTML = await loadView('dashboard.html');
             initDashboardData();
     }
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 // === FUNGSI INISIALISASI ELEMEN VIEW MODULAR ===
@@ -464,7 +544,7 @@ function initDashboardData() {
     let totalNilaiMasuk = 0;
 
     targetSiswaList.forEach(s => {
-        const n = db.nilai.find(x => x.nisn === s.nisn);
+        const n = db.nilai ? db.nilai.find(x => x.nisn === s.nisn) : null;
         if (n && n.mapel) {
             Object.values(n.mapel).forEach(m => {
                 if (m.nilai !== '' && m.nilai !== null && !isNaN(m.nilai)) {
@@ -766,9 +846,12 @@ function initWaliTable() {
     const tbody = document.getElementById('table-body-wali');
     if (!tbody) return;
 
+    const npsnAktif = db.sekolah.npsn || currentNpsn;
+
     tbody.innerHTML = db.wali.map((w, idx) => {
         const isDisabled = (currentUserRole === 'wali' && w.kelas !== currentWaliKelas) ? 'disabled' : '';
         const isPassHidden = currentUserRole === 'wali' ? 'type="password"' : 'type="text"';
+        const displayUser = w.username || `${npsnAktif}-${w.kelas}`;
 
         return `
             <tr class="${isDisabled ? 'opacity-50 bg-slate-900/30' : ''}">
@@ -780,7 +863,7 @@ function initWaliTable() {
                     <input type="text" id="wali-nip-${idx}" value="${w.nip}" ${isDisabled} class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white">
                 </td>
                 <td class="p-3">
-                    <div class="text-[10px] text-slate-400 font-mono mb-0.5">User: ${w.username}</div>
+                    <div class="text-[10px] text-slate-400 font-mono mb-0.5">User: ${displayUser}</div>
                     <input ${isPassHidden} id="wali-pass-${idx}" value="${w.pass}" ${isDisabled} class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-amber-300 font-bold text-xs">
                 </td>
                 <td class="p-3 text-center">
@@ -824,17 +907,31 @@ function initCapaianData() {
 // === FUNGSI LOGIKA AKSI SISWA & NILAI ===
 
 function saveWali(idx) {
+    if (!db || !db.wali || !db.wali[idx]) return;
     if (currentUserRole === 'wali' && db.wali[idx].kelas !== currentWaliKelas) {
         alert("Anda tidak memiliki akses mengubah data wali kelas lain.");
         return;
     }
-    db.wali[idx].nama = document.getElementById(`wali-nama-${idx}`).value;
-    db.wali[idx].nip = document.getElementById(`wali-nip-${idx}`).value;
+
+    db.wali[idx].nama = document.getElementById(`wali-nama-${idx}`)?.value.trim() || '';
+    db.wali[idx].nip = document.getElementById(`wali-nip-${idx}`)?.value.trim() || '';
+    
+    const npsnAktif = db.sekolah.npsn || currentNpsn;
+    db.wali[idx].username = `${npsnAktif}-${db.wali[idx].kelas}`;
+
     const passInput = document.getElementById(`wali-pass-${idx}`);
-    if (passInput) db.wali[idx].pass = passInput.value.trim();
+    if (passInput && passInput.value.trim() !== '') {
+        db.wali[idx].pass = passInput.value.trim();
+    }
 
     saveDB();
-    alert(`Data Wali Kelas ${db.wali[idx].kelas} berhasil disimpan!`);
+    initWaliTable();
+    alert(
+        `Data Wali Kelas ${db.wali[idx].kelas} berhasil disimpan!\n\n` +
+        `Detail Login Wali Kelas:\n` +
+        `• Username : ${db.wali[idx].username}\n` +
+        `• Password : ${db.wali[idx].pass}`
+    );
 }
 
 function setKelasFilter(val) {
@@ -848,23 +945,27 @@ function setKelasFilter(val) {
 
 function openSiswaModal(idx) {
     const modal = document.getElementById('siswa-modal');
+    if (!modal) return;
     modal.classList.remove('hidden');
     document.getElementById('edit-siswa-index').value = idx;
+
+    const selectKelas = document.getElementById('f-kelas');
+    if (selectKelas) selectKelas.disabled = false;
 
     if (idx === -1) {
         document.getElementById('modal-siswa-title').innerText = "Tambah Peserta Didik Baru";
         document.getElementById('form-full-siswa').reset();
         document.getElementById('f-nis').value = '202100' + (db.siswa.length + 1);
         document.getElementById('f-nisn').value = '01234567' + Math.floor(10 + Math.random() * 89);
-        if (currentUserRole === 'wali') {
-            document.getElementById('f-kelas').value = currentWaliKelas;
-            document.getElementById('f-kelas').disabled = true;
+        if (currentUserRole === 'wali' && selectKelas) {
+            selectKelas.value = currentWaliKelas;
+            selectKelas.disabled = true;
         }
     } else {
         document.getElementById('modal-siswa-title').innerText = "Edit Data Peserta Didik";
         const s = db.siswa[idx];
         document.getElementById('f-nama').value = s.nama;
-        document.getElementById('f-kelas').value = s.kelas;
+        if (selectKelas) selectKelas.value = s.kelas;
         document.getElementById('f-nis').value = s.nis;
         document.getElementById('f-nisn').value = s.nisn;
         document.getElementById('f-ttl').value = s.ttl;
@@ -886,19 +987,22 @@ function openSiswaModal(idx) {
         document.getElementById('f-alamatWali').value = s.alamatWali;
         document.getElementById('f-pekerjaanWali').value = s.pekerjaanWali;
 
-        if (currentUserRole === 'wali') {
-            document.getElementById('f-kelas').disabled = true;
+        if (currentUserRole === 'wali' && selectKelas) {
+            selectKelas.disabled = true;
         }
     }
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 function closeSiswaModal() {
-    document.getElementById('siswa-modal').classList.add('hidden');
+    document.getElementById('siswa-modal')?.classList.add('hidden');
 }
 
 function saveFullSiswa(e) {
     e.preventDefault();
+    if (!db) return;
+    if (!db.siswa) db.siswa = [];
+
     const idx = parseInt(document.getElementById('edit-siswa-index').value);
     const targetKelas = currentUserRole === 'wali' ? currentWaliKelas : document.getElementById('f-kelas').value;
 
@@ -1037,6 +1141,7 @@ function loadRaporEditor() {
     if (!siswa) return `<p class="text-slate-400 p-4 text-center">Data siswa tidak ditemukan untuk kelas ini.</p>`;
 
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
+    if (!db.nilai) db.nilai = [];
     let nilaiData = db.nilai.find(n => n.nisn === siswa.nisn);
 
     if (!nilaiData) {
@@ -1292,6 +1397,7 @@ function saveRaporNilai() {
     const siswa = targetSiswaList[currentSiswaIndex] || targetSiswaList[0];
     if (!siswa) return;
 
+    if (!db.nilai) db.nilai = [];
     let nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn);
     if (!nilaiObj) {
         nilaiObj = { nisn: siswa.nisn, mapel: {}, ekstra: [], absensi: {}, catatan: '', keputusan: 'Naik Kelas' };
