@@ -21,30 +21,30 @@ const DEFAULT_SCHOOL_DATA = {
     auth: { pass: 'raporsd', changed: true },
     sekolah: {
         pemerintahYayasan: 'PEMERINTAH KABUPATEN TIMOR TENGAH SELATAN',
-        namaSekolah: 'SD NEGERI 1 SOE',
-        npsn: '50102030',
-        alamat: 'Jl. Ahmad Yani No. 12',
+        namaSekolah: 'SDK. YASWARI LETEMNEO',
+        npsn: '50300469',
+        alamat: 'Jl. Letemneo-Nunuhkniti',
         kodePosTelp: '85511 / (0388) 21001',
-        desaKelurahan: 'Soe',
-        kecamatan: 'Kota Soe',
+        desaKelurahan: 'Nunuhkniti',
+        kecamatan: 'Fautmolo',
         kabupaten: 'Timor Tengah Selatan',
         provinsi: 'Nusa Tenggara Timur',
-        website: 'www.sdn1soe.sch.id',
-        email: 'info@sdn1soe.sch.id',
+        website: 'www.sdkyswl.sch.id',
+        email: 'sdkatyas@gmail.com',
         logoUrl: 'assets/img/logo-tutwuri.png',
         tahunAjaran: '2026/2027',
         semester: '2 (Genap)',
-        kepsekNama: 'Drs. Yosafat T., M.Pd',
+        kepsekNama: 'Yunri Katarina Snae, S.Pd',
         kepsekNip: '19680512 199303 1 005',
-        tempatTanggalCetak: 'Soe, 19 Juni 2027'
+        tempatTanggalCetak: 'Letemneo, 19 Juni 2027'
     },
     wali: [
-        { kelas: 'I', nama: 'Maria B, S.Pd', nip: '19820101 200501 2 001', username: '50102030-I', pass: 'wali1' },
-        { kelas: 'II', nama: 'Stefanus N, S.Pd', nip: '19850202 200801 1 002', username: '50102030-II', pass: 'wali2' },
-        { kelas: 'III', nama: 'Anatolia K, S.Pd', nip: '19890303 201101 2 003', username: '50102030-III', pass: 'wali3' },
-        { kelas: 'IV', nama: 'Petrus S, S.Pd', nip: '19900404 201401 1 004', username: '50102030-IV', pass: 'wali4' },
-        { kelas: 'V', nama: 'Yustina L, S.Pd', nip: '19920505 201701 2 005', username: '50102030-V', pass: 'wali5' },
-        { kelas: 'VI', nama: 'Wendelinus Christo Snae, SE', nip: '19900606 202001 1 006', username: '50102030-VI', pass: 'wali6' }
+        { kelas: 'I', nama: 'Yuliana Naihelly, S.Pd', nip: '19820101 200501 2 001', username: '50102030-I', pass: 'wali1' },
+        { kelas: 'II', nama: 'Cinri Mone, S.Pd', nip: '19850202 200801 1 002', username: '50102030-II', pass: 'wali2' },
+        { kelas: 'III', nama: 'Elias Seran Nahak', nip: '19890303 201101 2 003', username: '50102030-III', pass: 'wali3' },
+        { kelas: 'IV', nama: 'Raimundus Mone, S.Pd', nip: '19900404 201401 1 004', username: '50102030-IV', pass: 'wali4' },
+        { kelas: 'V', nama: 'Imelda Taek', nip: '19920505 201701 2 005', username: '50102030-V', pass: 'wali5' },
+        { kelas: 'VI', nama: 'Sari Baja Oru', nip: '19900606 202001 1 006', username: '50102030-VI', pass: 'wali6' }
     ],
     siswa: [
         {
