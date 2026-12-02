@@ -96,42 +96,74 @@ const DEFAULT_MULTI_DB = {
     }
 };
 
+// Fungsi normalisasi struktur data (mencegah error array kosong yang dihapus Firebase)
+function normalizeSchoolData(schoolObj, npsnKey) {
+    if (!schoolObj) return null;
+    if (!schoolObj.auth) schoolObj.auth = { pass: 'raporsd', changed: true };
+    if (!schoolObj.sekolah) schoolObj.sekolah = { namaSekolah: 'Sekolah', npsn: npsnKey };
+    if (!Array.isArray(schoolObj.siswa)) schoolObj.siswa = [];
+    if (!Array.isArray(schoolObj.nilai)) schoolObj.nilai = [];
+    if (!Array.isArray(schoolObj.wali)) {
+        schoolObj.wali = KELAS_LIST.map((k, i) => ({
+            kelas: k,
+            nama: `Wali Kelas ${k}`,
+            nip: '-',
+            username: `${npsnKey}-${k}`,
+            pass: `wali${i + 1}`
+        }));
+    } else {
+        schoolObj.wali.forEach((w, i) => {
+            if (!w.username) w.username = `${npsnKey}-${w.kelas}`;
+            if (!w.pass) w.pass = `wali${i + 1}`;
+        });
+    }
+    return schoolObj;
+}
+
 let multiDb = JSON.parse(localStorage.getItem('RAPOR_SD_MULTI_DB')) || DEFAULT_MULTI_DB;
 if (!multiDb || !multiDb.schools) {
     multiDb = DEFAULT_MULTI_DB;
 }
+Object.keys(multiDb.schools).forEach(k => normalizeSchoolData(multiDb.schools[k], k));
 
 let currentNpsn = sessionStorage.getItem('RAPOR_CURRENT_NPSN') || null;
-
-// Sesi Multi-Role User
 let currentUserRole = sessionStorage.getItem('RAPOR_USER_ROLE') || 'admin';
 let currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
 
 // Pointer 'db' mengarah pada sekolah yang sedang login
 let db = (currentNpsn && multiDb.schools[currentNpsn]) ? multiDb.schools[currentNpsn] : null;
 
-// === FIREBASE REALTIME SINKRONISASI (JIKA TERHUBUNG) ===
+// === FIREBASE REALTIME SINKRONISASI ===
+let isFirebaseLoaded = false;
 if (typeof realDB !== 'undefined') {
     realDB.ref('multiDb').on('value', (snapshot) => {
         const val = snapshot.val();
         if (val && val.schools) {
+            Object.keys(val.schools).forEach(k => normalizeSchoolData(val.schools[k], k));
             multiDb = val;
             localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
             if (currentNpsn && multiDb.schools[currentNpsn]) {
                 db = multiDb.schools[currentNpsn];
             }
-            if (sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
+            // Render ulang hanya pada pemuatan pertama dari cloud agar tidak mengganggu saat mengetik
+            if (!isFirebaseLoaded && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
+                isFirebaseLoaded = true;
                 checkAuth();
                 if (db) renderView();
             }
+            isFirebaseLoaded = true;
         } else {
             saveDB();
+            isFirebaseLoaded = true;
         }
+    }, (err) => {
+        console.warn("Firebase offline atau belum aktif, menggunakan penyimpanan lokal:", err.message);
     });
 }
 
 function saveDB() {
     if (currentNpsn && db) {
+        normalizeSchoolData(db, currentNpsn);
         multiDb.schools[currentNpsn] = db;
     }
     localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
@@ -157,27 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
 function checkAuth() {
     const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN');
     if (loggedIn === 'true' && currentNpsn && multiDb.schools && multiDb.schools[currentNpsn]) {
-        db = multiDb.schools[currentNpsn];
-        if (!db.siswa) db.siswa = [];
-        if (!db.nilai) db.nilai = [];
+        db = normalizeSchoolData(multiDb.schools[currentNpsn], currentNpsn);
         
         currentUserRole = sessionStorage.getItem('RAPOR_USER_ROLE') || 'admin';
         currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
-
-        if (Array.isArray(db.wali)) {
-            let updated = false;
-            db.wali.forEach(w => {
-                if (!w.username) {
-                    w.username = `${db.sekolah.npsn || currentNpsn}-${w.kelas}`;
-                    updated = true;
-                }
-                if (!w.pass) {
-                    w.pass = `wali${w.kelas.toLowerCase()}`;
-                    updated = true;
-                }
-            });
-            if (updated) saveDB();
-        }
 
         if (currentUserRole === 'wali' && currentWaliKelas) {
             selectedKelasFilter = currentWaliKelas;
@@ -263,7 +278,7 @@ function handleRegister(e) {
     };
 
     saveDB();
-    alert(`Sekolah ${namaSekolah} berhasil didaftarkan!`);
+    alert(`Sekolah ${namaSekolah} berhasil didaftarkan!\n\nLogin Admin:\n• Username: ${npsn}\n• Password: ${password}`);
     
     document.getElementById('form-register')?.reset();
     toggleRegisterModal(false);
@@ -271,7 +286,7 @@ function handleRegister(e) {
     if (loginUserEl) loginUserEl.value = npsn;
 }
 
-// === PERBAIKAN PROSES LOGIN (ANTI-CRASH & RESPONSIF) ===
+// === PROSES LOGIN (ADMIN & WALI KELAS) ===
 const formLoginEl = document.getElementById('form-login');
 if (formLoginEl) {
     formLoginEl.addEventListener('submit', (e) => {
@@ -291,7 +306,7 @@ if (formLoginEl) {
 
             // 1. Cek Login Admin Sekolah (NPSN)
             if (multiDb.schools[userInput]) {
-                const schoolAcc = multiDb.schools[userInput];
+                const schoolAcc = normalizeSchoolData(multiDb.schools[userInput], userInput);
                 if (schoolAcc.auth && String(passInput) === String(schoolAcc.auth.pass)) {
                     currentNpsn = userInput;
                     currentUserRole = 'admin';
@@ -303,7 +318,7 @@ if (formLoginEl) {
                     sessionStorage.removeItem('RAPOR_WALI_KELAS');
                     sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
                     
-                    db = multiDb.schools[currentNpsn];
+                    db = schoolAcc;
                     checkAuth();
                     renderView();
                     return;
@@ -313,20 +328,19 @@ if (formLoginEl) {
                 }
             }
 
-            // 2. Cek Login Wali Kelas (NPSN-KELAS atau KELAS)
+            // 2. Cek Login Wali Kelas (Wajib format NPSN-KELAS, contoh: 50102030-I)
             let waliFound = false;
             let passwordMatch = false;
 
             Object.keys(multiDb.schools).forEach(npsnKey => {
                 if (passwordMatch) return;
-                const school = multiDb.schools[npsnKey];
+                const school = normalizeSchoolData(multiDb.schools[npsnKey], npsnKey);
                 
                 if (school && Array.isArray(school.wali)) {
                     const wObj = school.wali.find(w => {
                         if (!w) return false;
                         const uname = w.username ? String(w.username).trim().toLowerCase() : `${npsnKey}-${w.kelas}`.toLowerCase();
-                        const kls = w.kelas ? String(w.kelas).trim().toLowerCase() : '';
-                        return uname === userInput.toLowerCase() || kls === userInput.toLowerCase();
+                        return uname === userInput.toLowerCase();
                     });
 
                     if (wObj) {
@@ -343,7 +357,7 @@ if (formLoginEl) {
                             sessionStorage.setItem('RAPOR_WALI_KELAS', currentWaliKelas);
                             sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
 
-                            db = multiDb.schools[currentNpsn];
+                            db = school;
                             checkAuth();
                             renderView();
                         }
@@ -357,7 +371,7 @@ if (formLoginEl) {
             }
 
             if (!waliFound) {
-                alert('Username tidak ditemukan! Gunakan format: NPSN-KELAS (Contoh: 50102030-I)');
+                alert('Username tidak ditemukan!\n\n• Untuk Admin: ketik NPSN Sekolah (Contoh: 50102030)\n• Untuk Wali Kelas: ketik NPSN-KELAS (Contoh: 50102030-I)');
             }
         } catch (err) {
             console.error("Login Error:", err);
@@ -405,11 +419,11 @@ async function switchTab(tabId) {
 }
 
 function calculateRanksForKelas(kelasTarget) {
-    if (!db || !db.siswa) return {};
+    if (!db || !Array.isArray(db.siswa)) return {};
     const siswaInKelas = db.siswa.filter(s => s.kelas === kelasTarget);
     
     const siswaTotals = siswaInKelas.map(siswa => {
-        const nilaiObj = db.nilai ? db.nilai.find(n => n.nisn === siswa.nisn) : null;
+        const nilaiObj = Array.isArray(db.nilai) ? db.nilai.find(n => n.nisn === siswa.nisn) : null;
         let total = 0;
         let count = 0;
         if (nilaiObj && nilaiObj.mapel) {
@@ -446,7 +460,7 @@ function checkKelengkapanSiswa(siswa) {
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
     const listMapel = isKelasTinggi ? [...MAPEL_KOLOM_A, ...MAPEL_KOLOM_B] : [...MAPEL_KOLOM_A.filter(m => m !== 'IPAS'), ...MAPEL_KOLOM_B];
     
-    const nilaiObj = db.nilai ? db.nilai.find(n => n.nisn === siswa.nisn) : null;
+    const nilaiObj = Array.isArray(db.nilai) ? db.nilai.find(n => n.nisn === siswa.nisn) : null;
     if (!nilaiObj || !nilaiObj.mapel) return { status: false, persentase: 0 };
 
     let terisi = 0;
@@ -475,6 +489,7 @@ async function loadView(fileName) {
 
 async function renderView() {
     if (!db) return;
+    normalizeSchoolData(db, currentNpsn);
     const container = document.getElementById('content-container');
     if (!container) return;
 
@@ -544,7 +559,7 @@ function initDashboardData() {
     let totalNilaiMasuk = 0;
 
     targetSiswaList.forEach(s => {
-        const n = db.nilai ? db.nilai.find(x => x.nisn === s.nisn) : null;
+        const n = db.nilai.find(x => x.nisn === s.nisn);
         if (n && n.mapel) {
             Object.values(n.mapel).forEach(m => {
                 if (m.nilai !== '' && m.nilai !== null && !isNaN(m.nilai)) {
@@ -927,7 +942,7 @@ function saveWali(idx) {
     saveDB();
     initWaliTable();
     alert(
-        `Data Wali Kelas ${db.wali[idx].kelas} berhasil disimpan!\n\n` +
+        `Data Wali Kelas ${db.wali[idx].kelas} berhasil disimpan & disinkronkan!\n\n` +
         `Detail Login Wali Kelas:\n` +
         `• Username : ${db.wali[idx].username}\n` +
         `• Password : ${db.wali[idx].pass}`
@@ -1001,7 +1016,7 @@ function closeSiswaModal() {
 function saveFullSiswa(e) {
     e.preventDefault();
     if (!db) return;
-    if (!db.siswa) db.siswa = [];
+    if (!Array.isArray(db.siswa)) db.siswa = [];
 
     const idx = parseInt(document.getElementById('edit-siswa-index').value);
     const targetKelas = currentUserRole === 'wali' ? currentWaliKelas : document.getElementById('f-kelas').value;
@@ -1141,7 +1156,7 @@ function loadRaporEditor() {
     if (!siswa) return `<p class="text-slate-400 p-4 text-center">Data siswa tidak ditemukan untuk kelas ini.</p>`;
 
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
-    if (!db.nilai) db.nilai = [];
+    if (!Array.isArray(db.nilai)) db.nilai = [];
     let nilaiData = db.nilai.find(n => n.nisn === siswa.nisn);
 
     if (!nilaiData) {
@@ -1163,7 +1178,7 @@ function loadRaporEditor() {
         saveDB();
     }
 
-    if (!nilaiData.ekstra) {
+    if (!Array.isArray(nilaiData.ekstra)) {
         nilaiData.ekstra = [
             { nama: 'Pramuka', predikat: 'A', ket: 'Sangat aktif dalam kegiatan kepramukaan' },
             { nama: 'UKS / Dokter Cilik', predikat: 'B', ket: 'Menunjukkan kepedulian kebersihan yang baik' },
@@ -1397,7 +1412,7 @@ function saveRaporNilai() {
     const siswa = targetSiswaList[currentSiswaIndex] || targetSiswaList[0];
     if (!siswa) return;
 
-    if (!db.nilai) db.nilai = [];
+    if (!Array.isArray(db.nilai)) db.nilai = [];
     let nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn);
     if (!nilaiObj) {
         nilaiObj = { nisn: siswa.nisn, mapel: {}, ekstra: [], absensi: {}, catatan: '', keputusan: 'Naik Kelas' };
@@ -1702,7 +1717,7 @@ function restoreJSON(e) {
         try {
             const data = JSON.parse(evt.target.result);
             if (data.sekolah && data.siswa) {
-                db = data;
+                db = normalizeSchoolData(data, currentNpsn);
                 saveDB();
                 alert("Data Rapor berhasil dipulihkan secara penuh!");
                 location.reload();
