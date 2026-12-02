@@ -1,4 +1,8 @@
 // === KONSTANTA & KONFIGURASI AWAL ===
+const SUPER_ADMIN_USER = 'superadmin';
+const SUPER_ADMIN_PASS = 'christo2026';
+const OWNER_WA_NUMBER = '6281239502700'; // Ganti dengan nomor WhatsApp Anda (diawali 62)
+
 const MAPEL_KOLOM_A = [
     'Pendidikan Agama & Budi Pekerti',
     'Pendidikan Pancasila dan Kewarganegaraan',
@@ -18,6 +22,8 @@ const KELAS_LIST = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
 // Structure Data Default untuk Sekolah Pertama (SD NEGERI 1 SOE)
 const DEFAULT_SCHOOL_DATA = {
+    status: 'active',
+    waOperator: '-',
     auth: { pass: 'raporsd', changed: true },
     sekolah: {
         pemerintahYayasan: 'PEMERINTAH KABUPATEN TIMOR TENGAH SELATAN',
@@ -114,6 +120,8 @@ function sanitizeFirebaseKeys(obj) {
 // Fungsi normalisasi struktur data
 function normalizeSchoolData(schoolObj, npsnKey) {
     if (!schoolObj) return null;
+    if (!schoolObj.status) schoolObj.status = 'active';
+    if (!schoolObj.waOperator) schoolObj.waOperator = '-';
     if (!schoolObj.auth) schoolObj.auth = { pass: 'raporsd', changed: true };
     if (!schoolObj.sekolah) schoolObj.sekolah = { namaSekolah: 'Sekolah', npsn: npsnKey };
     if (!Array.isArray(schoolObj.siswa)) schoolObj.siswa = [];
@@ -165,7 +173,6 @@ if (typeof realDB !== 'undefined') {
         const val = snapshot.val();
         if (val && val.schools) {
             Object.keys(val.schools).forEach(k => normalizeSchoolData(val.schools[k], k));
-            // Gabungkan sekolah baru yang mungkin baru dibuat di localStorage sebelum tersinkron
             Object.keys(multiDb.schools).forEach(localNpsn => {
                 if (!val.schools[localNpsn]) {
                     val.schools[localNpsn] = multiDb.schools[localNpsn];
@@ -179,7 +186,11 @@ if (typeof realDB !== 'undefined') {
             if (!isFirebaseLoaded && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
                 isFirebaseLoaded = true;
                 checkAuth();
-                if (db) renderView();
+                if (currentUserRole === 'superadmin') {
+                    renderSuperAdminPanel();
+                } else if (db) {
+                    renderView();
+                }
             }
             isFirebaseLoaded = true;
         } else {
@@ -192,7 +203,7 @@ if (typeof realDB !== 'undefined') {
 }
 
 function saveDB() {
-    if (currentNpsn && db) {
+    if (currentNpsn && db && currentUserRole !== 'superadmin') {
         normalizeSchoolData(db, currentNpsn);
         multiDb.schools[currentNpsn] = db;
     }
@@ -214,15 +225,28 @@ let selectedKelasFilter = 'SEMUA';
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
     checkAuth();
-    if (db) renderView();
+    if (currentUserRole === 'superadmin' && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
+        renderSuperAdminPanel();
+    } else if (db) {
+        renderView();
+    }
 });
 
 function checkAuth() {
     const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN');
+    const savedRole = sessionStorage.getItem('RAPOR_USER_ROLE');
+
+    if (loggedIn === 'true' && savedRole === 'superadmin') {
+        currentUserRole = 'superadmin';
+        document.getElementById('login-modal')?.classList.add('hidden');
+        document.getElementById('main-app')?.classList.remove('hidden');
+        return;
+    }
+
     if (loggedIn === 'true' && currentNpsn && multiDb.schools && multiDb.schools[currentNpsn]) {
         db = normalizeSchoolData(multiDb.schools[currentNpsn], currentNpsn);
         
-        currentUserRole = sessionStorage.getItem('RAPOR_USER_ROLE') || 'admin';
+        currentUserRole = savedRole || 'admin';
         currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
 
         if (currentUserRole === 'wali' && currentWaliKelas) {
@@ -266,6 +290,7 @@ function handleRegister(e) {
     e.preventDefault();
     const npsn = document.getElementById('reg-npsn').value.trim();
     const namaSekolah = document.getElementById('reg-nama').value.trim();
+    const waOperator = document.getElementById('reg-wa')?.value.trim() || '-';
     const password = document.getElementById('reg-pass').value.trim();
 
     if (!multiDb.schools) multiDb.schools = {};
@@ -276,6 +301,9 @@ function handleRegister(e) {
     }
 
     multiDb.schools[npsn] = {
+        status: 'pending',
+        waOperator: waOperator,
+        tglDaftar: new Date().toLocaleDateString('id-ID'),
         auth: { pass: password, changed: true },
         sekolah: {
             pemerintahYayasan: 'PEMERINTAH KABUPATEN / YAYASAN',
@@ -309,7 +337,20 @@ function handleRegister(e) {
     };
 
     saveDB();
-    alert(`Sekolah ${namaSekolah} berhasil didaftarkan!\n\nLogin Admin:\n• Username: ${npsn}\n• Password: ${password}`);
+    alert(
+        `Pengajuan pendaftaran ${namaSekolah} (NPSN: ${npsn}) berhasil dikirim!\n\n` +
+        `Status akun saat ini: MENUNGGU KONFIRMASI.\n` +
+        `Anda akan diarahkan ke WhatsApp Pemilik Aplikasi untuk aktivasi akun.`
+    );
+
+    const pesanWa = encodeURIComponent(
+        `Halo Pemilik Aplikasi Rapor SD, saya telah mendaftarkan sekolah baru:\n` +
+        `• Nama Sekolah: ${namaSekolah}\n` +
+        `• NPSN: ${npsn}\n` +
+        `• No. WA Operator: ${waOperator}\n` +
+        `Mohon konfirmasi aktivasi akun sekolah kami. Terima kasih.`
+    );
+    window.open(`https://wa.me/${OWNER_WA_NUMBER}?text=${pesanWa}`, '_blank');
     
     document.getElementById('form-register')?.reset();
     toggleRegisterModal(false);
@@ -317,7 +358,7 @@ function handleRegister(e) {
     if (loginUserEl) loginUserEl.value = npsn;
 }
 
-// === PROSES LOGIN (ADMIN & WALI KELAS) ===
+// === PROSES LOGIN (SUPER ADMIN, ADMIN SEKOLAH & WALI KELAS) ===
 const formLoginEl = document.getElementById('form-login');
 if (formLoginEl) {
     formLoginEl.addEventListener('submit', (e) => {
@@ -331,6 +372,19 @@ if (formLoginEl) {
                 return;
             }
 
+            // 0. Cek Login Super Admin (Pemilik Link)
+            if (userInput === SUPER_ADMIN_USER && passInput === SUPER_ADMIN_PASS) {
+                currentNpsn = null;
+                currentUserRole = 'superadmin';
+                currentWaliKelas = null;
+                sessionStorage.setItem('RAPOR_USER_ROLE', 'superadmin');
+                sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
+                sessionStorage.removeItem('RAPOR_CURRENT_NPSN');
+                sessionStorage.removeItem('RAPOR_WALI_KELAS');
+                renderSuperAdminPanel();
+                return;
+            }
+
             if (!multiDb || !multiDb.schools) {
                 multiDb = DEFAULT_MULTI_DB;
             }
@@ -338,6 +392,15 @@ if (formLoginEl) {
             // 1. Cek Login Admin Sekolah (NPSN)
             if (multiDb.schools[userInput]) {
                 const schoolAcc = normalizeSchoolData(multiDb.schools[userInput], userInput);
+
+                if (schoolAcc.status === 'pending') {
+                    alert(
+                        `Akun sekolah ${schoolAcc.sekolah.namaSekolah} masih MENUNGGU KONFIRMASI dari Pemilik Aplikasi.\n\n` +
+                        `Silakan hubungi WhatsApp Pemilik Aplikasi untuk mengaktifkan akun sekolah Anda.`
+                    );
+                    return;
+                }
+
                 if (schoolAcc.auth && String(passInput) === String(schoolAcc.auth.pass)) {
                     currentNpsn = userInput;
                     currentUserRole = 'admin';
@@ -363,9 +426,10 @@ if (formLoginEl) {
             // 2. Cek Login Wali Kelas (Wajib format NPSN-KELAS, contoh: 50102030-I)
             let waliFound = false;
             let passwordMatch = false;
+            let schoolPending = false;
 
             Object.keys(multiDb.schools).forEach(npsnKey => {
-                if (passwordMatch) return;
+                if (passwordMatch || schoolPending) return;
                 const school = normalizeSchoolData(multiDb.schools[npsnKey], npsnKey);
                 
                 if (school && Array.isArray(school.wali)) {
@@ -377,6 +441,11 @@ if (formLoginEl) {
 
                     if (wObj) {
                         waliFound = true;
+                        if (school.status === 'pending') {
+                            schoolPending = true;
+                            alert(`Akun sekolah ${school.sekolah.namaSekolah} belum diaktifkan oleh Pemilik Aplikasi.`);
+                            return;
+                        }
                         if (String(wObj.pass || '').trim() === passInput) {
                             passwordMatch = true;
                             currentNpsn = npsnKey;
@@ -396,6 +465,8 @@ if (formLoginEl) {
                     }
                 }
             });
+
+            if (schoolPending) return;
 
             if (waliFound && !passwordMatch) {
                 alert('Password Wali Kelas salah! Periksa kembali huruf besar/kecil password Anda.');
@@ -418,6 +489,10 @@ function logout() {
 }
 
 async function switchTab(tabId) {
+    if (currentUserRole === 'superadmin') {
+        renderSuperAdminPanel();
+        return;
+    }
     if (currentUserRole === 'wali' && tabId === 'identitas-sekolah') {
         alert("Akses dibatasi. Identitas Sekolah hanya dapat dikelola oleh Admin Sekolah.");
         return;
@@ -1836,4 +1911,99 @@ function prosesKenaikanKelasMasal() {
     );
 
     renderView();
+}
+
+// === PANEL KONTROL SUPER ADMIN (PEMILIK APLIKASI) ===
+function renderSuperAdminPanel() {
+    document.getElementById('login-modal')?.classList.add('hidden');
+    document.getElementById('main-app')?.classList.remove('hidden');
+
+    const userDisplay = document.getElementById('user-display');
+    if (userDisplay) {
+        userDisplay.innerHTML = `PEMILIK APLIKASI <span class="px-1.5 py-0.5 text-[9px] bg-amber-500/20 text-amber-300 rounded font-bold">Super Admin</span>`;
+    }
+
+    const container = document.getElementById('content-container');
+    if (!container) return;
+
+    const schools = multiDb.schools || {};
+    const npsnKeys = Object.keys(schools);
+
+    const rows = npsnKeys.length === 0
+        ? `<tr><td colspan="6" class="p-4 text-center text-slate-500">Belum ada sekolah terdaftar.</td></tr>`
+        : npsnKeys.map((npsn, idx) => {
+            const sc = schools[npsn];
+            const isPending = sc.status === 'pending';
+            const statusBadge = isPending
+                ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">Menunggu Konfirmasi</span>`
+                : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Aktif</span>`;
+
+            return `
+                <tr class="border-b border-slate-800 hover:bg-slate-900/40">
+                    <td class="p-3">${idx + 1}</td>
+                    <td class="p-3 font-mono font-bold text-blue-400">${npsn}</td>
+                    <td class="p-3 font-semibold text-white">
+                        <div>${sc.sekolah?.namaSekolah || '-'}</div>
+                        <div class="text-[10px] text-slate-400">Daftar: ${sc.tglDaftar || '-'}</div>
+                    </td>
+                    <td class="p-3 text-slate-300">${sc.waOperator || '-'}</td>
+                    <td class="p-3 text-center">${statusBadge}</td>
+                    <td class="p-3 text-center space-x-2">
+                        ${isPending
+                            ? `<button type="button" onclick="setSchoolStatus('${npsn}', 'active')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg">Setujui / Aktifkan</button>`
+                            : `<button type="button" onclick="setSchoolStatus('${npsn}', 'pending')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg">Nonaktifkan</button>`
+                        }
+                        <button type="button" onclick="deleteSchool('${npsn}')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg">Hapus</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+    container.innerHTML = `
+        <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white">PANEL KONTROL PEMILIK APLIKASI (MULTI-SEKOLAH)</h2>
+                    <p class="text-xs text-slate-400">Kelola persetujuan, aktivasi, dan daftar sekolah yang mendaftar di aplikasi</p>
+                </div>
+                <span class="px-3 py-1.5 bg-blue-500/10 border border-blue-500/30 text-blue-300 rounded-xl text-xs font-bold">
+                    Total Sekolah: ${npsnKeys.length}
+                </span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-slate-900 text-slate-400 uppercase">
+                        <tr>
+                            <th class="p-3">No</th>
+                            <th class="p-3">NPSN</th>
+                            <th class="p-3">Nama Sekolah</th>
+                            <th class="p-3">WA Operator</th>
+                            <th class="p-3 text-center">Status</th>
+                            <th class="p-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function setSchoolStatus(npsn, newStatus) {
+    if (!multiDb.schools || !multiDb.schools[npsn]) return;
+    multiDb.schools[npsn].status = newStatus;
+    saveDB();
+    renderSuperAdminPanel();
+    const label = newStatus === 'active' ? 'AKTIF (Disetujui)' : 'NONAKTIF (Menunggu Konfirmasi)';
+    alert(`Status sekolah ${multiDb.schools[npsn].sekolah.namaSekolah} berhasil diubah menjadi: ${label}`);
+}
+
+function deleteSchool(npsn) {
+    if (!multiDb.schools || !multiDb.schools[npsn]) return;
+    if (confirm(`Yakin ingin menghapus permanen data sekolah ${multiDb.schools[npsn].sekolah.namaSekolah} (NPSN: ${npsn})?`)) {
+        delete multiDb.schools[npsn];
+        saveDB();
+        renderSuperAdminPanel();
+    }
 }
