@@ -221,6 +221,34 @@ let currentTab = 'dashboard';
 let currentSiswaIndex = 0;
 let selectedKelasFilter = 'SEMUA';
 
+// Helper untuk mendapatkan daftar siswa sesuai peran & filter aktif
+function getActiveFilteredSiswa() {
+    if (!db || !Array.isArray(db.siswa)) return [];
+    if (currentUserRole === 'wali' && currentWaliKelas) {
+        return db.siswa.filter(s => s.kelas === currentWaliKelas);
+    }
+    if (selectedKelasFilter !== 'SEMUA') {
+        return db.siswa.filter(s => s.kelas === selectedKelasFilter);
+    }
+    return db.siswa;
+}
+
+// Helper untuk mendapatkan objek siswa yang sedang aktif dipilih (konsisten di semua menu)
+function getSelectedSiswa() {
+    if (!db || !Array.isArray(db.siswa) || db.siswa.length === 0) return null;
+    const filteredList = getActiveFilteredSiswa();
+    if (filteredList.length === 0) return null;
+
+    const candidate = db.siswa[currentSiswaIndex];
+    if (candidate && filteredList.some(s => s.nisn === candidate.nisn)) {
+        return candidate;
+    }
+
+    const firstSiswa = filteredList[0];
+    currentSiswaIndex = db.siswa.findIndex(s => s.nisn === firstSiswa.nisn);
+    return firstSiswa;
+}
+
 // === INISIALISASI APLIKASI ===
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -406,6 +434,7 @@ if (formLoginEl) {
                     currentUserRole = 'admin';
                     currentWaliKelas = null;
                     selectedKelasFilter = 'SEMUA';
+                    currentSiswaIndex = 0;
 
                     sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
                     sessionStorage.setItem('RAPOR_USER_ROLE', 'admin');
@@ -452,6 +481,7 @@ if (formLoginEl) {
                             currentUserRole = 'wali';
                             currentWaliKelas = wObj.kelas;
                             selectedKelasFilter = wObj.kelas;
+                            currentSiswaIndex = 0;
 
                             sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
                             sessionStorage.setItem('RAPOR_USER_ROLE', 'wali');
@@ -723,12 +753,17 @@ function initDashboardData() {
 
 function initSampulData() {
     if (!db) return;
-    const targetSiswa = currentUserRole === 'wali' 
-        ? db.siswa.filter(s => s.kelas === currentWaliKelas)
-        : db.siswa;
-
-    const siswa = targetSiswa[currentSiswaIndex] || targetSiswa[0] || { nama: '................', nis: '....', nisn: '....' };
+    const filteredSiswa = getActiveFilteredSiswa();
+    const siswa = getSelectedSiswa() || { nama: '................', nis: '....', nisn: '....' };
     
+    const selectSampul = document.getElementById('sampul-siswa-select');
+    if (selectSampul) {
+        selectSampul.innerHTML = filteredSiswa.map((s) => {
+            const actualIndex = db.siswa.findIndex(x => x.nisn === s.nisn);
+            return `<option value="${actualIndex}" ${actualIndex === currentSiswaIndex ? 'selected' : ''}>${s.nama} (Kelas ${s.kelas})</option>`;
+        }).join('');
+    }
+
     const elLogo = document.getElementById('sampul-logo');
     const elNama = document.getElementById('sampul-nama-siswa');
     const elNis = document.getElementById('sampul-nis-nisn');
@@ -1004,7 +1039,9 @@ function initCapaianData() {
         selectedKelasFilter = currentWaliKelas;
     }
 
-    const filteredSiswa = selectedKelasFilter === 'SEMUA' ? db.siswa : db.siswa.filter(s => s.kelas === selectedKelasFilter);
+    const filteredSiswa = getActiveFilteredSiswa();
+    const activeSiswa = getSelectedSiswa();
+
     const selectSiswa = document.getElementById('siswa-select');
     const filterEl = document.getElementById('filter-kelas-nilai');
 
@@ -1014,10 +1051,15 @@ function initCapaianData() {
     }
 
     if (selectSiswa) {
-        selectSiswa.innerHTML = filteredSiswa.map((s) => {
-            const actualIndex = db.siswa.findIndex(x => x.nisn === s.nisn);
-            return `<option value="${actualIndex}" ${actualIndex === currentSiswaIndex ? 'selected' : ''}>${s.nama} (Kelas ${s.kelas})</option>`;
-        }).join('');
+        if (filteredSiswa.length === 0) {
+            selectSiswa.innerHTML = `<option value="-1">-- Tidak ada siswa di kelas ini --</option>`;
+        } else {
+            selectSiswa.innerHTML = filteredSiswa.map((s) => {
+                const actualIndex = db.siswa.findIndex(x => x.nisn === s.nisn);
+                const isSelected = activeSiswa && activeSiswa.nisn === s.nisn;
+                return `<option value="${actualIndex}" ${isSelected ? 'selected' : ''}>${s.nama} (Kelas ${s.kelas})</option>`;
+            }).join('');
+        }
     }
 
     const editorBox = document.getElementById('rapor-sheet-editor');
@@ -1061,6 +1103,12 @@ function setKelasFilter(val) {
         selectedKelasFilter = currentWaliKelas;
     } else {
         selectedKelasFilter = val;
+    }
+    const filtered = getActiveFilteredSiswa();
+    if (filtered.length > 0) {
+        currentSiswaIndex = db.siswa.findIndex(s => s.nisn === filtered[0].nisn);
+    } else {
+        currentSiswaIndex = 0;
     }
     renderView();
 }
@@ -1178,7 +1226,10 @@ function deleteSiswa(idx) {
 }
 
 function changeSiswaIndex(idx) {
-    currentSiswaIndex = parseInt(idx);
+    const parsedIdx = parseInt(idx);
+    if (!isNaN(parsedIdx) && parsedIdx >= 0) {
+        currentSiswaIndex = parsedIdx;
+    }
     renderView();
 }
 
@@ -1255,11 +1306,7 @@ function updateRowCalc(mapelKey) {
 }
 
 function loadRaporEditor() {
-    const targetSiswaList = currentUserRole === 'wali' 
-        ? db.siswa.filter(s => s.kelas === currentWaliKelas)
-        : db.siswa;
-
-    const siswa = targetSiswaList[currentSiswaIndex] || targetSiswaList[0];
+    const siswa = getSelectedSiswa();
     if (!siswa) return `<p class="text-slate-400 p-4 text-center">Data siswa tidak ditemukan untuk kelas ini.</p>`;
 
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
@@ -1512,12 +1559,11 @@ function loadRaporEditor() {
 }
 
 function saveRaporNilai() {
-    const targetSiswaList = currentUserRole === 'wali' 
-        ? db.siswa.filter(s => s.kelas === currentWaliKelas)
-        : db.siswa;
-
-    const siswa = targetSiswaList[currentSiswaIndex] || targetSiswaList[0];
-    if (!siswa) return;
+    const siswa = getSelectedSiswa();
+    if (!siswa) {
+        alert("Pilih peserta didik terlebih dahulu!");
+        return;
+    }
 
     if (!Array.isArray(db.nilai)) db.nilai = [];
     let nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn);
@@ -1533,6 +1579,7 @@ function saveRaporNilai() {
     const targetMapel = [...listKolomA, ...MAPEL_KOLOM_B];
 
     targetMapel.forEach(m => {
+        updateRowCalc(m);
         const parseVal = (id) => {
             const el = document.getElementById(id);
             if (!el || el.value === '' || isNaN(el.value)) return '';
@@ -1581,25 +1628,41 @@ function saveRaporNilai() {
 }
 
 function resetRaporNilai() {
-    const targetSiswaList = currentUserRole === 'wali' 
-        ? db.siswa.filter(s => s.kelas === currentWaliKelas)
-        : db.siswa;
+    const siswa = getSelectedSiswa();
+    if (!siswa) {
+        alert("Pilih peserta didik terlebih dahulu!");
+        return;
+    }
 
-    const siswa = targetSiswaList[currentSiswaIndex];
-    if (!siswa) return;
-
-    if (confirm("Reset seluruh data nilai untuk siswa ini?")) {
+    if (confirm(`Reset seluruh data nilai untuk ${siswa.nama}?`)) {
+        if (!Array.isArray(db.nilai)) db.nilai = [];
         const idx = db.nilai.findIndex(n => n.nisn === siswa.nisn);
         if (idx !== -1) {
             db.nilai.splice(idx, 1);
-            saveDB();
-            renderView();
         }
+        saveDB();
+        alert(`Data nilai ${siswa.nama} berhasil di-reset!`);
+        renderView();
     }
 }
 
 function deleteRaporNilai() {
-    resetRaporNilai();
+    const siswa = getSelectedSiswa();
+    if (!siswa) {
+        alert("Pilih peserta didik terlebih dahulu!");
+        return;
+    }
+
+    if (confirm(`Hapus permanen data nilai rapor milik ${siswa.nama}?`)) {
+        if (!Array.isArray(db.nilai)) db.nilai = [];
+        const idx = db.nilai.findIndex(n => n.nisn === siswa.nisn);
+        if (idx !== -1) {
+            db.nilai.splice(idx, 1);
+        }
+        saveDB();
+        alert(`Data nilai rapor ${siswa.nama} berhasil dihapus!`);
+        renderView();
+    }
 }
 
 function printRaporF4() {
@@ -1608,7 +1671,12 @@ function printRaporF4() {
         return;
     }
 
-    const siswa = db.siswa[currentSiswaIndex] || db.siswa[0];
+    const siswa = getSelectedSiswa();
+    if (!siswa) {
+        alert("Data siswa tidak ditemukan.");
+        return;
+    }
+
     const wali = db.wali.find(w => w.kelas === siswa.kelas) || { nama: '................', nip: '................' };
     const nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn) || { mapel: {}, ekstra: [], absensi: {}, catatan: '', keputusan: 'Naik Kelas' };
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
