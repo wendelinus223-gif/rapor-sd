@@ -1878,7 +1878,7 @@ function printRaporF4() {
                                 <td>${m}</td>
                                 <td style="text-align:center; font-weight:bold;">${valObj.nilai !== undefined && valObj.nilai !== '' ? valObj.nilai : '-'}</td>
                                 <td style="text-align:center; font-weight:bold;">${d.predikat}</td>
-                                <td><strong>${d.capaian}</strong> ${d.rekomendasi}</td>
+                                <td><strong>${d.capaian}</strong><br>${d.rekomendasi}</td>
                             </tr>
                         `;
                     }).join('')}
@@ -1906,7 +1906,7 @@ function printRaporF4() {
                                 <td>${m}</td>
                                 <td style="text-align:center; font-weight:bold;">${valObj.nilai !== undefined && valObj.nilai !== '' ? valObj.nilai : '-'}</td>
                                 <td style="text-align:center; font-weight:bold;">${d.predikat}</td>
-                                <td><strong>${d.capaian}</strong> ${d.rekomendasi}</td>
+                                <td><strong>${d.capaian}</strong><br>${d.rekomendasi}</td>
                             </tr>
                         `;
                     }).join('')}
