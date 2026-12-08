@@ -1810,7 +1810,6 @@ function printRaporF4() {
     const wali = db.wali.find(w => w.kelas === siswa.kelas) || { nama: '................', nip: '................' };
     const nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn) || { mapel: {}, ekstra: [], absensi: {}, catatan: '', keputusan: 'Naik Kelas' };
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
-    const isKelas456 = ['IV', 'V', 'VI', '4', '5', '6'].includes(String(siswa.kelas || '').replace(/kelas/i, '').trim().toUpperCase());
     const isGenap = db.sekolah.semester.includes('2') || db.sekolah.semester.toLowerCase().includes('genap');
     const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
 
@@ -1828,12 +1827,6 @@ function printRaporF4() {
                     size: 215mm 330mm;
                     margin: 10mm 12.7mm;
                 }
-                @media print {
-                    html, body {
-                        width: 215mm;
-                        height: 330mm;
-                    }
-                }
                 html, body {
                     width: 100%;
                     margin: 0;
@@ -1842,7 +1835,7 @@ function printRaporF4() {
                 }
                 body {
                     font-family: 'Times New Roman', Times, serif;
-                    font-size: 9.5pt;
+                    font-size: 10pt;
                     line-height: 1.25;
                     color: #000;
                 }
@@ -1875,14 +1868,14 @@ function printRaporF4() {
                 .box-catatan {
                     border: 1px solid #000;
                     padding: 6px 8px;
-                    min-height: 48px;
-                    font-size: 9.5pt;
+                    min-height: 52px;
+                    font-size: 9pt;
                     line-height: 1.3;
-                    margin-bottom: 8px;
+                    margin-bottom: 6px;
                 }
                 .ttd-grid {
                     width: 100%;
-                    margin-top: 14px;
+                    margin-top: 12px;
                     text-align: center;
                     font-size: 9.5pt;
                     line-height: 1.3;
@@ -1895,10 +1888,10 @@ function printRaporF4() {
             <table class="kop-table">
                 <tr>
                     <td width="13%" style="text-align: center; vertical-align: middle;">
-                        <img src="${db.sekolah.logoUrl}" style="height: 58px; width: auto;" onerror="this.style.display='none'">
+                        <img src="${db.sekolah.logoUrl}" style="height: 56px; width: auto;" onerror="this.style.display='none'">
                     </td>
                     <td style="text-align: center; vertical-align: middle;">
-                        <div style="font-size: 11pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">${db.sekolah.pemerintahYayasan}</div>
+                        <div style="font-size: 11pt; font-weight: bold; text-transform: uppercase;">${db.sekolah.pemerintahYayasan}</div>
                         <div style="font-size: 14pt; font-weight: bold; text-transform: uppercase; margin: 1px 0;">${db.sekolah.namaSekolah}</div>
                         <div style="font-size: 8.5pt;">${db.sekolah.alamat} | Kode Pos: ${db.sekolah.kodePosTelp}</div>
                     </td>
@@ -1930,9 +1923,9 @@ function printRaporF4() {
                 <thead>
                     <tr>
                         <th width="4%">No</th>
-                        <th width="25%">Mata Pelajaran</th>
+                        <th width="23%">Mata Pelajaran</th>
                         <th width="6%">Nilai</th>
-                        <th width="7%">Predik</th>
+                        <th width="6%">Predik</th>
                         <th>Capaian Kompetensi & Rekomendasi Deskripsi</th>
                     </tr>
                 </thead>
@@ -1958,9 +1951,9 @@ function printRaporF4() {
                 <thead>
                     <tr>
                         <th width="4%">No</th>
-                        <th width="25%">Mata Pelajaran</th>
+                        <th width="23%">Mata Pelajaran</th>
                         <th width="6%">Nilai</th>
-                        <th width="7%">Predik</th>
+                        <th width="6%">Predik</th>
                         <th>Capaian Kompetensi & Rekomendasi Deskripsi</th>
                     </tr>
                 </thead>
@@ -2003,54 +1996,52 @@ function printRaporF4() {
                 </tbody>
             </table>
 
-            <div style="${isKelas456 ? 'page-break-before: always; padding-top: 4mm;' : ''}">
-                <div style="display: flex; gap: 12px; width: 100%;">
-                    <div style="width: 38%;">
-                        <div class="title-sec">KETIDAKHADIRAN</div>
-                        <table class="data-table">
-                            <tr><td>Sakit</td><td style="text-align:center; font-weight:bold; width: 35%;">${nilaiObj.absensi?.sakit || 0} hari</td></tr>
-                            <tr><td>Izin</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.izin || 0} hari</td></tr>
-                            <tr><td>Tanpa Keterangan</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.alpa || 0} hari</td></tr>
-                        </table>
-                    </div>
-                    <div style="width: 62%;">
-                        <div class="title-sec">CATATAN WALI KELAS</div>
-                        <div class="box-catatan">
-                            ${nilaiObj.catatan || 'Tingkatkan terus prestasi belajar dan semangat belajarmu.'}
-                        </div>
+            <div style="display: flex; gap: 12px; width: 100%; page-break-inside: avoid;">
+                <div style="width: 36%;">
+                    <div class="title-sec">KETIDAKHADIRAN</div>
+                    <table class="data-table">
+                        <tr><td>Sakit</td><td style="text-align:center; font-weight:bold; width: 35%;">${nilaiObj.absensi?.sakit || 0} hari</td></tr>
+                        <tr><td>Izin</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.izin || 0} hari</td></tr>
+                        <tr><td>Tanpa Keterangan</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.alpa || 0} hari</td></tr>
+                    </table>
+                </div>
+                <div style="width: 64%;">
+                    <div class="title-sec">CATATAN WALI KELAS</div>
+                    <div class="box-catatan">
+                        ${nilaiObj.catatan || 'Tingkatkan terus prestasi belajar dan semangat belajarmu.'}
                     </div>
                 </div>
-
-                ${isGenap ? `
-                    <div style="border: 1px solid #000; padding: 5px; font-weight: bold; text-align: center; margin-top: 4px; font-size: 9.5pt; background-color: #f9f9f9;">
-                        KEPUTUSAN: Berdasarkan pencapaian hasil belajar, peserta didik dinyatakan <span style="text-decoration: underline; text-transform: uppercase;">${nilaiObj.keputusan || 'NAIK KELAS'}</span>.
-                    </div>
-                ` : ''}
-
-                <table class="ttd-grid">
-                    <tr>
-                        <td style="width: ${isGenap ? '33%' : '50%'};">
-                            Mengetahui,<br>Orang Tua / Wali Peserta Didik
-                            <br><br><br><br>
-                            <strong>( ..................................... )</strong>
-                        </td>
-                        <td style="width: ${isGenap ? '33%' : '50%'};">
-                            ${!isGenap ? `${db.sekolah.tempatTanggalCetak}<br>` : '<br>'}Wali Kelas ${siswa.kelas}
-                            <br><br><br><br>
-                            <strong><u>${wali.nama}</u></strong><br>
-                            NIP. ${wali.nip}
-                        </td>
-                        ${isGenap ? `
-                        <td style="width: 33%;">
-                            ${db.sekolah.tempatTanggalCetak}<br>Kepala Sekolah
-                            <br><br><br><br>
-                            <strong><u>${db.sekolah.kepsekNama}</u></strong><br>
-                            NIP. ${db.sekolah.kepsekNip}
-                        </td>
-                        ` : ''}
-                    </tr>
-                </table>
             </div>
+
+            ${isGenap ? `
+                <div style="border: 1px solid #000; padding: 5px; font-weight: bold; text-align: center; margin-top: 4px; font-size: 9.5pt; background-color: #f9f9f9;">
+                    KEPUTUSAN: Berdasarkan pencapaian hasil belajar, peserta didik dinyatakan <span style="text-decoration: underline; text-transform: uppercase;">${nilaiObj.keputusan || 'NAIK KELAS'}</span>.
+                </div>
+            ` : ''}
+
+            <table class="ttd-grid">
+                <tr>
+                    <td style="width: ${isGenap ? '33%' : '50%'};">
+                        Mengetahui,<br>Orang Tua / Wali Peserta Didik
+                        <br><br><br><br>
+                        <strong>( ..................................... )</strong>
+                    </td>
+                    <td style="width: ${isGenap ? '33%' : '50%'};">
+                        ${!isGenap ? `${db.sekolah.tempatTanggalCetak}<br>` : '<br>'}Wali Kelas ${siswa.kelas}
+                        <br><br><br><br>
+                        <strong><u>${wali.nama}</u></strong><br>
+                        NIP. ${wali.nip}
+                    </td>
+                    ${isGenap ? `
+                    <td style="width: 33%;">
+                        ${db.sekolah.tempatTanggalCetak}<br>Kepala Sekolah
+                        <br><br><br><br>
+                        <strong><u>${db.sekolah.kepsekNama}</u></strong><br>
+                        NIP. ${db.sekolah.kepsekNip}
+                    </td>
+                    ` : ''}
+                </tr>
+            </table>
         </body>
         </html>
     `);
