@@ -1844,18 +1844,18 @@ function printRaporF4() {
                 body {
                     font-family: 'Times New Roman', serif;
                     font-size: 10pt;
-                    line-height: 1.3;
+                    line-height: 1.45;
                     color: #000;
                 }
-                .kop-table { width: 100%; border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 10px; }
-                .bio-table { width: 100%; margin-bottom: 10px; font-size: 9.5pt; }
-                .bio-table td { padding: 2px 4px; vertical-align: top; }
-                table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-                table.data-table th, table.data-table td { border: 1px solid #000; padding: 4px 6px; font-size: 9pt; }
+                .kop-table { width: 100%; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 12px; }
+                .bio-table { width: 100%; margin-bottom: 12px; font-size: 9.5pt; }
+                .bio-table td { padding: 3px 4px; vertical-align: top; }
+                table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+                table.data-table th, table.data-table td { border: 1px solid #000; padding: 6px 6px; font-size: 9pt; }
                 table.data-table th { background-color: #f2f2f2; text-align: center; font-weight: bold; }
-                .title-sec { font-weight: bold; font-size: 10pt; margin-top: 8px; margin-bottom: 4px; text-transform: uppercase; }
+                .title-sec { font-weight: bold; font-size: 10pt; margin-top: 10px; margin-bottom: 5px; text-transform: uppercase; }
                 .box-catatan { border: 1px solid #000; padding: 8px; min-height: 45px; font-size: 9.5pt; margin-bottom: 10px; }
-                .ttd-grid { width: 100%; margin-top: 15px; text-align: center; font-size: 9.5pt; page-break-inside: avoid; }
+                .ttd-grid { width: 100%; margin-top: 25px; text-align: center; font-size: 9.5pt; page-break-inside: avoid; }
                 .ttd-grid td { vertical-align: top; }
             </style>
         </head>
