@@ -816,14 +816,29 @@ function printSampulF4() {
         <head>
             <title>Sampul Rapor - ${siswa.nama}</title>
             <style>
-                @page { size: 215mm 330mm; margin: 12.7mm; }
+                @page {
+                    size: 215mm 330mm;
+                    margin: 12.7mm;
+                }
+                @media print {
+                    html, body {
+                        width: 215mm;
+                        height: 330mm;
+                    }
+                }
+                html, body {
+                    width: 100%;
+                    max-width: 189.6mm;
+                    margin: 0 auto;
+                    padding: 0;
+                    box-sizing: border-box;
+                }
                 body {
                     font-family: 'Times New Roman', serif;
                     text-align: center;
                     color: #000;
-                    margin: 0;
-                    padding: 15mm 10mm;
-                    height: 300mm;
+                    padding: 12mm 8mm;
+                    height: 304mm;
                     box-sizing: border-box;
                     display: flex;
                     flex-direction: column;
@@ -1809,8 +1824,29 @@ function printRaporF4() {
         <head>
             <title>Rapor ${siswa.nama} - Kelas ${siswa.kelas}</title>
             <style>
-                @page { size: 215mm 330mm; margin: 12mm 15mm; }
-                body { font-family: 'Times New Roman', serif; font-size: 10pt; line-height: 1.3; color: #000; }
+                @page {
+                    size: 215mm 330mm;
+                    margin: 12mm 15mm;
+                }
+                @media print {
+                    html, body {
+                        width: 215mm;
+                        height: 330mm;
+                    }
+                }
+                html, body {
+                    width: 100%;
+                    max-width: 185mm;
+                    margin: 0 auto;
+                    padding: 0;
+                    box-sizing: border-box;
+                }
+                body {
+                    font-family: 'Times New Roman', serif;
+                    font-size: 10pt;
+                    line-height: 1.3;
+                    color: #000;
+                }
                 .kop-table { width: 100%; border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 10px; }
                 .bio-table { width: 100%; margin-bottom: 10px; font-size: 9.5pt; }
                 .bio-table td { padding: 2px 4px; vertical-align: top; }
