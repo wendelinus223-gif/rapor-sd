@@ -1853,11 +1853,10 @@ function printRaporF4() {
                 }
                 table.data-table td {
                     border: 1px solid #000;
-                    padding: 4px 5px;
+                    padding: 3.5px 5px;
                     font-size: 8.5pt;
                     line-height: 1.25;
                     vertical-align: middle;
-                    height: 28px;
                 }
                 .title-sec {
                     font-weight: bold;
