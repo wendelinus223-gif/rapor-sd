@@ -800,7 +800,7 @@ function printSampulF4() {
         alert("Data sekolah belum dimuat.");
         return;
     }
-    const siswa = getSelectedSiswa() || { nama: '....................................', nis: '........', nisn: '............', kelas: '-' };
+    const siswa = getSelectedSiswa() || { nama: '................', nis: '....', nisn: '....', kelas: '-' };
     const sek = db.sekolah;
     const logoSrc = new URL(sek.logoUrl || 'assets/img/logo-tutwuri.png', window.location.href).href;
 
@@ -816,49 +816,51 @@ function printSampulF4() {
         <head>
             <title>Sampul Rapor - ${siswa.nama}</title>
             <style>
-                @page { size: 215mm 330mm; margin: 18mm; }
+                @page { size: 215mm 330mm; margin: 12.7mm; }
                 body {
                     font-family: 'Times New Roman', serif;
                     text-align: center;
                     color: #000;
                     margin: 0;
-                    padding: 15mm;
-                    height: 290mm;
+                    padding: 15mm 10mm;
+                    height: 300mm;
                     box-sizing: border-box;
-                    border: 3px double #000;
                     display: flex;
                     flex-direction: column;
                     justify-content: space-between;
+                    align-items: center;
                 }
-                .logo { width: 115px; height: auto; margin: 15px auto 25px; display: block; }
-                .judul-utama { font-size: 22pt; font-weight: bold; letter-spacing: 3px; margin-bottom: 8px; }
-                .sub-judul { font-size: 16pt; font-weight: bold; line-height: 1.4; }
-                .box-siswa { border: 2px solid #000; padding: 16px 24px; width: 82%; margin: 20px auto; border-radius: 6px; }
-                .label-siswa { font-size: 11pt; margin-bottom: 6px; }
-                .nama-siswa { font-size: 15pt; font-weight: bold; text-transform: uppercase; border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 12px; }
-                .nis-siswa { font-size: 13pt; font-weight: bold; }
-                .footer-sekolah { font-size: 13pt; font-weight: bold; text-transform: uppercase; line-height: 1.5; }
+                .judul-1 { font-size: 24pt; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin: 0; }
+                .judul-2 { font-size: 16pt; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; margin: 8px 0 0 0; }
+                .judul-3 { font-size: 18pt; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; margin: 4px 0 0 0; }
+                .logo { height: 195px; width: auto; object-fit: contain; margin: 0 auto 36px auto; display: block; }
+                .label-siswa { font-size: 13pt; margin: 0 0 8px 0; }
+                .nama-siswa { font-size: 18pt; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 22px 0; }
+                .nis-siswa { font-size: 15pt; font-weight: bold; margin: 0; }
+                .footer-yayasan { font-size: 12pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 0; }
+                .footer-sekolah { font-size: 18pt; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 14px 0; }
+                .footer-tahun { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 0; }
             </style>
         </head>
         <body>
-            <div>
+            <div style="padding-top: 10px;">
+                <h1 class="judul-1">LAPORAN</h1>
+                <h2 class="judul-2">HASIL PENCAPAIAN KOMPETENSI PESERTA DIDIK</h2>
+                <h2 class="judul-3">SEKOLAH DASAR (SD)</h2>
+            </div>
+
+            <div style="width: 100%; margin: auto 0;">
                 <img src="${logoSrc}" class="logo" onerror="this.style.display='none'">
-                <div class="judul-utama">RAPOR</div>
-                <div class="sub-judul">PESERTA DIDIK<br>SEKOLAH DASAR<br>(SD)</div>
+                <p class="label-siswa">Nama Peserta Didik :</p>
+                <p class="nama-siswa">${siswa.nama}</p>
+                <p class="label-siswa">NIS / NISN :</p>
+                <p class="nis-siswa">${siswa.nis} / ${siswa.nisn}</p>
             </div>
 
-            <div class="box-siswa">
-                <div class="label-siswa">Nama Peserta Didik :</div>
-                <div class="nama-siswa">${siswa.nama}</div>
-                <div class="label-siswa">NIS / NISN :</div>
-                <div class="nis-siswa">${siswa.nis} / ${siswa.nisn}</div>
-            </div>
-
-            <div class="footer-sekolah">
-                <div>${sek.pemerintahYayasan || ''}</div>
-                <div style="font-size: 15pt; margin: 4px 0;">${sek.namaSekolah || ''}</div>
-                <div style="font-size: 11pt; font-weight: normal; text-transform: none;">${sek.alamat || ''}</div>
-                <div style="margin-top: 15px; font-size: 12pt;">TAHUN AJARAN ${sek.tahunAjaran || ''}</div>
+            <div style="width: 100%; padding-bottom: 10px;">
+                <p class="footer-yayasan">${sek.pemerintahYayasan || '-'}</p>
+                <p class="footer-sekolah">${sek.namaSekolah || '-'}</p>
+                <p class="footer-tahun">TAHUN AJARAN ${sek.tahunAjaran || '-'}</p>
             </div>
             <script>
                 window.onload = function() {
