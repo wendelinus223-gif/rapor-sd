@@ -1795,6 +1795,7 @@ function printRaporF4() {
     const wali = db.wali.find(w => w.kelas === siswa.kelas) || { nama: '................', nip: '................' };
     const nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn) || { mapel: {}, ekstra: [], absensi: {}, catatan: '', keputusan: 'Naik Kelas' };
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
+    const isKelas456 = ['IV', 'V', 'VI', '4', '5', '6'].includes(String(siswa.kelas || '').replace(/kelas/i, '').trim().toUpperCase());
     const isGenap = db.sekolah.semester.includes('2') || db.sekolah.semester.toLowerCase().includes('genap');
     const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
 
@@ -1934,52 +1935,54 @@ function printRaporF4() {
                 </tbody>
             </table>
 
-            <div style="display: flex; gap: 10px; width: 100%;">
-                <div style="width: 40%;">
-                    <div class="title-sec">D. KETIDAKHADIRAN</div>
-                    <table class="data-table">
-                        <tr><td>Sakit</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.sakit || 0} hari</td></tr>
-                        <tr><td>Izin</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.izin || 0} hari</td></tr>
-                        <tr><td>Tanpa Keterangan</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.alpa || 0} hari</td></tr>
-                    </table>
-                </div>
-                <div style="width: 60%;">
-                    <div class="title-sec">E. CATATAN WALI KELAS</div>
-                    <div class="box-catatan">
-                        ${nilaiObj.catatan || 'Tingkatkan terus prestasi belajar dan semangat belajarmu.'}
+            <div style="${isKelas456 ? 'page-break-before: always; padding-top: 5mm;' : ''}">
+                <div style="display: flex; gap: 10px; width: 100%;">
+                    <div style="width: 40%;">
+                        <div class="title-sec">D. KETIDAKHADIRAN</div>
+                        <table class="data-table">
+                            <tr><td>Sakit</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.sakit || 0} hari</td></tr>
+                            <tr><td>Izin</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.izin || 0} hari</td></tr>
+                            <tr><td>Tanpa Keterangan</td><td style="text-align:center; font-weight:bold;">${nilaiObj.absensi?.alpa || 0} hari</td></tr>
+                        </table>
+                    </div>
+                    <div style="width: 60%;">
+                        <div class="title-sec">E. CATATAN WALI KELAS</div>
+                        <div class="box-catatan">
+                            ${nilaiObj.catatan || 'Tingkatkan terus prestasi belajar dan semangat belajarmu.'}
+                        </div>
                     </div>
                 </div>
+
+                ${isGenap ? `
+                    <div style="border: 1px solid #000; padding: 6px; font-weight: bold; text-align: center; margin-top: 5px; font-size: 10pt; background-color: #f9f9f9;">
+                        KEPUTUSAN: Berdasarkan pencapaian hasil belajar, peserta didik dinyatakan <span style="text-decoration: underline; text-transform: uppercase;">${nilaiObj.keputusan || 'NAIK KELAS'}</span>.
+                    </div>
+                ` : ''}
+
+                <table class="ttd-grid">
+                    <tr>
+                        <td style="width: ${isGenap ? '33%' : '50%'};">
+                            Mengetahui,<br>Orang Tua / Wali Peserta Didik
+                            <br><br><br><br>
+                            <strong>( ..................................... )</strong>
+                        </td>
+                        <td style="width: ${isGenap ? '33%' : '50%'};">
+                            ${!isGenap ? `${db.sekolah.tempatTanggalCetak}<br>` : '<br>'}Wali Kelas ${siswa.kelas}
+                            <br><br><br><br>
+                            <strong><u>${wali.nama}</u></strong><br>
+                            NIP. ${wali.nip}
+                        </td>
+                        ${isGenap ? `
+                        <td style="width: 33%;">
+                            ${db.sekolah.tempatTanggalCetak}<br>Kepala Sekolah
+                            <br><br><br><br>
+                            <strong><u>${db.sekolah.kepsekNama}</u></strong><br>
+                            NIP. ${db.sekolah.kepsekNip}
+                        </td>
+                        ` : ''}
+                    </tr>
+                </table>
             </div>
-
-            ${isGenap ? `
-                <div style="border: 1px solid #000; padding: 6px; font-weight: bold; text-align: center; margin-top: 5px; font-size: 10pt; background-color: #f9f9f9;">
-                    KEPUTUSAN: Berdasarkan pencapaian hasil belajar, peserta didik dinyatakan <span style="text-decoration: underline; text-transform: uppercase;">${nilaiObj.keputusan || 'NAIK KELAS'}</span>.
-                </div>
-            ` : ''}
-
-            <table class="ttd-grid">
-                <tr>
-                    <td style="width: ${isGenap ? '33%' : '50%'};">
-                        Mengetahui,<br>Orang Tua / Wali Peserta Didik
-                        <br><br><br><br>
-                        <strong>( ..................................... )</strong>
-                    </td>
-                    <td style="width: ${isGenap ? '33%' : '50%'};">
-                        ${!isGenap ? `${db.sekolah.tempatTanggalCetak}<br>` : '<br>'}Wali Kelas ${siswa.kelas}
-                        <br><br><br><br>
-                        <strong><u>${wali.nama}</u></strong><br>
-                        NIP. ${wali.nip}
-                    </td>
-                    ${isGenap ? `
-                    <td style="width: 33%;">
-                        ${db.sekolah.tempatTanggalCetak}<br>Kepala Sekolah
-                        <br><br><br><br>
-                        <strong><u>${db.sekolah.kepsekNama}</u></strong><br>
-                        NIP. ${db.sekolah.kepsekNip}
-                    </td>
-                    ` : ''}
-                </tr>
-            </table>
         </body>
         </html>
     `);
