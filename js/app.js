@@ -1857,7 +1857,7 @@ function printRaporF4() {
                     font-size: 8.5pt;
                     line-height: 1.25;
                     vertical-align: middle;
-                    height: 31px;
+                    height: 30px;
                 }
                 .title-sec {
                     font-weight: bold;
