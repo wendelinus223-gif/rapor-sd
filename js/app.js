@@ -97,8 +97,12 @@ const DEFAULT_SCHOOL_DATA = {
     absensiBulanan: {}
 };
 
-// Database Multi-Sekolah
+// Database Multi-Sekolah + Status Maintenance Global
 const DEFAULT_MULTI_DB = {
+    maintenance: {
+        active: false,
+        message: 'Sistem sedang dalam pemeliharaan & pembaruan fitur. Silakan login kembali beberapa saat lagi.'
+    },
     schools: {
         "50102030": DEFAULT_SCHOOL_DATA
     }
@@ -160,6 +164,12 @@ let multiDb = JSON.parse(localStorage.getItem('RAPOR_SD_MULTI_DB')) || DEFAULT_M
 if (!multiDb || !multiDb.schools) {
     multiDb = DEFAULT_MULTI_DB;
 }
+if (!multiDb.maintenance) {
+    multiDb.maintenance = {
+        active: false,
+        message: 'Sistem sedang dalam pemeliharaan & pembaruan fitur. Silakan login kembali beberapa saat lagi.'
+    };
+}
 Object.keys(multiDb.schools).forEach(k => normalizeSchoolData(multiDb.schools[k], k));
 
 let currentNpsn = sessionStorage.getItem('RAPOR_CURRENT_NPSN') || null;
@@ -168,6 +178,49 @@ let currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
 
 // Pointer 'db' mengarah pada sekolah yang sedang login
 let db = (currentNpsn && multiDb.schools[currentNpsn]) ? multiDb.schools[currentNpsn] : null;
+
+// === BANNER & PROTEKSI MODE MAINTENANCE ===
+function updateMaintenanceLoginBanner() {
+    const isMaint = multiDb?.maintenance?.active === true;
+    const msg = multiDb?.maintenance?.message || 'Sistem sedang dalam pemeliharaan & pembaruan. Silakan coba beberapa saat lagi.';
+    const loginForm = document.getElementById('form-login');
+    if (!loginForm) return;
+
+    let banner = document.getElementById('maintenance-login-banner');
+    if (isMaint) {
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'maintenance-login-banner';
+            banner.className = 'mb-4 p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs leading-relaxed shadow-lg';
+            loginForm.parentNode.insertBefore(banner, loginForm);
+        }
+        banner.innerHTML = `
+            <div class="flex items-start gap-2.5">
+                <span class="text-base">⚠️</span>
+                <div>
+                    <div class="font-extrabold text-amber-300 uppercase tracking-wide mb-0.5">Pemberitahuan Pemeliharaan Sistem</div>
+                    <div>${msg}</div>
+                    <div class="text-[10px] text-amber-400/80 mt-1">*Login Admin Sekolah & Wali Kelas ditutup sementara selama proses pembaruan.</div>
+                </div>
+            </div>
+        `;
+    } else if (banner) {
+        banner.remove();
+    }
+}
+
+function enforceMaintenanceKickout() {
+    const isMaint = multiDb?.maintenance?.active === true;
+    const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true';
+    const role = sessionStorage.getItem('RAPOR_USER_ROLE');
+
+    if (isMaint && loggedIn && role !== 'superadmin') {
+        const msg = multiDb?.maintenance?.message || 'Aplikasi sedang dalam pemeliharaan/pembaruan oleh pengelola.';
+        sessionStorage.clear();
+        alert(`⚠️ PEMBERITAHUAN MAINTENANCE\n\n${msg}\n\nSesi Anda ditutup sementara hingga pembaruan selesai.`);
+        location.reload();
+    }
+}
 
 // === FIREBASE REALTIME SINKRONISASI ===
 let isFirebaseLoaded = false;
@@ -181,11 +234,21 @@ if (typeof realDB !== 'undefined') {
                     val.schools[localNpsn] = multiDb.schools[localNpsn];
                 }
             });
+            if (!val.maintenance) {
+                val.maintenance = {
+                    active: false,
+                    message: 'Sistem sedang dalam pemeliharaan & pembaruan fitur. Silakan login kembali beberapa saat lagi.'
+                };
+            }
             multiDb = val;
             localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
             if (currentNpsn && multiDb.schools[currentNpsn]) {
                 db = multiDb.schools[currentNpsn];
             }
+
+            updateMaintenanceLoginBanner();
+            enforceMaintenanceKickout();
+
             if (!isFirebaseLoaded && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
                 isFirebaseLoaded = true;
                 checkAuth();
@@ -258,6 +321,8 @@ function getSelectedSiswa() {
 // === INISIALISASI APLIKASI ===
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
+    updateMaintenanceLoginBanner();
+    enforceMaintenanceKickout();
     checkAuth();
     if (currentUserRole === 'superadmin' && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
         renderSuperAdminPanel();
@@ -274,6 +339,11 @@ function checkAuth() {
         currentUserRole = 'superadmin';
         document.getElementById('login-modal')?.classList.add('hidden');
         document.getElementById('main-app')?.classList.remove('hidden');
+        return;
+    }
+
+    if (multiDb?.maintenance?.active === true && loggedIn === 'true') {
+        enforceMaintenanceKickout();
         return;
     }
 
@@ -305,11 +375,17 @@ function checkAuth() {
     } else {
         document.getElementById('login-modal')?.classList.remove('hidden');
         document.getElementById('main-app')?.classList.add('hidden');
+        updateMaintenanceLoginBanner();
     }
 }
 
 // === INTERAKSI MODAL REGISTRASI & LOGIN ===
 function toggleRegisterModal(show) {
+    if (show && multiDb?.maintenance?.active === true) {
+        alert(`⚠️ PEMBERITAHUAN MAINTENANCE\n\n${multiDb.maintenance.message}\n\nPendaftaran sekolah baru ditutup sementara selama pemeliharaan.`);
+        return;
+    }
+
     const regModal = document.getElementById('register-modal');
     const loginModal = document.getElementById('login-modal');
     
@@ -319,12 +395,18 @@ function toggleRegisterModal(show) {
     } else {
         if (regModal) regModal.classList.add('hidden');
         if (loginModal) loginModal.classList.remove('hidden');
+        updateMaintenanceLoginBanner();
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 function handleRegister(e) {
     e.preventDefault();
+    if (multiDb?.maintenance?.active === true) {
+        alert(`⚠️ PEMBERITAHUAN MAINTENANCE\n\n${multiDb.maintenance.message}`);
+        return;
+    }
+
     const npsn = document.getElementById('reg-npsn').value.trim();
     const namaSekolah = document.getElementById('reg-nama').value.trim();
     const waOperator = document.getElementById('reg-wa')?.value.trim() || '-';
@@ -411,6 +493,7 @@ if (formLoginEl) {
                 return;
             }
 
+            // Super Admin tetap bisa login meskipun Mode Maintenance aktif
             if (userInput === SUPER_ADMIN_USER && passInput === SUPER_ADMIN_PASS) {
                 currentNpsn = null;
                 currentUserRole = 'superadmin';
@@ -420,6 +503,17 @@ if (formLoginEl) {
                 sessionStorage.removeItem('RAPOR_CURRENT_NPSN');
                 sessionStorage.removeItem('RAPOR_WALI_KELAS');
                 renderSuperAdminPanel();
+                return;
+            }
+
+            // Cek jika Mode Maintenance sedang aktif untuk Admin Sekolah & Wali Kelas
+            if (multiDb?.maintenance?.active === true) {
+                updateMaintenanceLoginBanner();
+                alert(
+                    `⚠️ MAAF, SEDANG DALAM PEMELIHARAAN SISTEM (MAINTENANCE)\n\n` +
+                    `${multiDb.maintenance.message}\n\n` +
+                    `Silakan coba login kembali setelah proses pembaruan selesai.`
+                );
                 return;
             }
 
@@ -887,7 +981,6 @@ function printSampulF4() {
     `);
     printWin.document.close();
 }
-// Alias agar jika tombol di sampul.html memanggil printSampul() atau cetakSampul() tetap berjalan
 function printSampul() { printSampulF4(); }
 function cetakSampul() { printSampulF4(); }
 
@@ -2021,25 +2114,25 @@ function printRaporF4() {
 
             <table class="ttd-grid">
                 <tr>
-                    <td style="width: ${isGenap ? '33%' : '50%'};">
+                    <td style="width: 50%;">
                         Mengetahui,<br>Orang Tua / Wali Peserta Didik
                         <br><br><br><br>
                         <strong>( ..................................... )</strong>
                     </td>
-                    <td style="width: ${isGenap ? '33%' : '50%'};">
-                        ${!isGenap ? `${db.sekolah.tempatTanggalCetak}<br>` : '<br>'}Wali Kelas ${siswa.kelas}
+                    <td style="width: 50%;">
+                        ${db.sekolah.tempatTanggalCetak}<br>Wali Kelas ${siswa.kelas}
                         <br><br><br><br>
                         <strong><u>${wali.nama}</u></strong><br>
                         NIP. ${wali.nip}
                     </td>
-                    ${isGenap ? `
-                    <td style="width: 33%;">
-                        ${db.sekolah.tempatTanggalCetak}<br>Kepala Sekolah
+                </tr>
+                <tr>
+                    <td colspan="2" style="padding-top: 18px; text-align: center;">
+                        Mengetahui,<br>Kepala Sekolah
                         <br><br><br><br>
                         <strong><u>${db.sekolah.kepsekNama}</u></strong><br>
                         NIP. ${db.sekolah.kepsekNip}
                     </td>
-                    ` : ''}
                 </tr>
             </table>
         </body>
@@ -2528,7 +2621,7 @@ function prosesKenaikanKelasMasal() {
     renderView();
 }
 
-// === PANEL KONTROL SUPER ADMIN (PEMILIK APLIKASI) ===
+// === PANEL KONTROL SUPER ADMIN (PEMILIK APLIKASI + MODE MAINTENANCE) ===
 function renderSuperAdminPanel() {
     document.getElementById('login-modal')?.classList.add('hidden');
     document.getElementById('main-app')?.classList.remove('hidden');
@@ -2540,6 +2633,9 @@ function renderSuperAdminPanel() {
 
     const container = document.getElementById('content-container');
     if (!container) return;
+
+    const isMaint = multiDb?.maintenance?.active === true;
+    const maintMsg = multiDb?.maintenance?.message || 'Sistem sedang dalam pemeliharaan & pembaruan fitur. Silakan login kembali beberapa saat lagi.';
 
     const schools = multiDb.schools || {};
     const npsnKeys = Object.keys(schools);
@@ -2575,34 +2671,108 @@ function renderSuperAdminPanel() {
         }).join('');
 
     container.innerHTML = `
-        <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
-                <div>
-                    <h2 class="text-lg font-bold text-white">PANEL KONTROL PEMILIK APLIKASI (MULTI-SEKOLAH)</h2>
-                    <p class="text-xs text-slate-400">Kelola persetujuan, aktivasi, dan daftar sekolah yang mendaftar di aplikasi</p>
+        <div class="space-y-6">
+            <!-- KARTU KONTROL MODE MAINTENANCE -->
+            <div class="glass-card p-6 rounded-2xl border ${isMaint ? 'border-amber-500/50 bg-amber-500/5' : 'border-slate-800'} space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-base font-bold text-white uppercase">Kontrol Pemeliharaan Aplikasi (Mode Maintenance)</h2>
+                            ${isMaint
+                                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500 text-slate-950 animate-pulse">SEDANG AKTIF</span>`
+                                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">NORMAL (ONLINE)</span>`
+                            }
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">Aktifkan sebelum mengunggah pembaruan kode agar Admin Sekolah & Wali Kelas tidak bisa login sementara.</p>
+                    </div>
+                    <button type="button" onclick="toggleMaintenanceMode()" class="px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg transition-all ${isMaint ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'}">
+                        ${isMaint ? '✅ Nonaktifkan Maintenance (Buka Login)' : '⚠️ Aktifkan Mode Maintenance'}
+                    </button>
                 </div>
-                <span class="px-3 py-1.5 bg-blue-500/10 border border-blue-500/30 text-blue-300 rounded-xl text-xs font-bold">
-                    Total Sekolah: ${npsnKeys.length}
-                </span>
+
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-300">Pesan Pemberitahuan di Halaman Login:</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="maint-message-input" value="${maintMsg.replace(/"/g, '&quot;')}" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500" placeholder="Tulis pesan pemberitahuan maintenance...">
+                        <button type="button" onclick="saveMaintenanceMessage()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl">
+                            Simpan Pesan
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs text-slate-300">
-                    <thead class="bg-slate-900 text-slate-400 uppercase">
-                        <tr>
-                            <th class="p-3">No</th>
-                            <th class="p-3">NPSN</th>
-                            <th class="p-3">Nama Sekolah</th>
-                            <th class="p-3">WA Operator</th>
-                            <th class="p-3 text-center">Status</th>
-                            <th class="p-3 text-center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rows}</tbody>
-                </table>
+
+            <!-- KARTU DAFTAR SEKOLAH -->
+            <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-white">PANEL KONTROL PEMILIK APLIKASI (MULTI-SEKOLAH)</h2>
+                        <p class="text-xs text-slate-400">Kelola persetujuan, aktivasi, dan daftar sekolah yang mendaftar di aplikasi</p>
+                    </div>
+                    <span class="px-3 py-1.5 bg-blue-500/10 border border-blue-500/30 text-blue-300 rounded-xl text-xs font-bold">
+                        Total Sekolah: ${npsnKeys.length}
+                    </span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs text-slate-300">
+                        <thead class="bg-slate-900 text-slate-400 uppercase">
+                            <tr>
+                                <th class="p-3">No</th>
+                                <th class="p-3">NPSN</th>
+                                <th class="p-3">Nama Sekolah</th>
+                                <th class="p-3">WA Operator</th>
+                                <th class="p-3 text-center">Status</th>
+                                <th class="p-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
             </div>
         </div>
     `;
     if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function toggleMaintenanceMode() {
+    if (!multiDb.maintenance) {
+        multiDb.maintenance = { active: false, message: '' };
+    }
+    const nextState = !multiDb.maintenance.active;
+    const msgInput = document.getElementById('maint-message-input')?.value.trim();
+    if (msgInput) {
+        multiDb.maintenance.message = msgInput;
+    }
+
+    const confirmText = nextState
+        ? "Aktifkan Mode Maintenance sekarang?\n\nSeluruh Admin Sekolah & Wali Kelas tidak akan dapat login (dan yang sedang aktif akan otomatis keluar) hingga Anda menonaktifkannya kembali."
+        : "Nonaktifkan Mode Maintenance sekarang?\n\nSeluruh Admin Sekolah & Wali Kelas akan dapat kembali login secara normal.";
+
+    if (!confirm(confirmText)) return;
+
+    multiDb.maintenance.active = nextState;
+    saveDB();
+    renderSuperAdminPanel();
+    alert(
+        nextState
+            ? "⚠️ Mode Maintenance DIAKTIFKAN! Akses login sekolah & wali kelas kini dikunci sementara."
+            : "✅ Mode Maintenance DINONAKTIFKAN! Aplikasi kembali dibuka untuk seluruh pengguna."
+    );
+}
+
+function saveMaintenanceMessage() {
+    const msgInput = document.getElementById('maint-message-input')?.value.trim();
+    if (!msgInput) {
+        alert("Pesan pemberitahuan tidak boleh kosong!");
+        return;
+    }
+    if (!multiDb.maintenance) {
+        multiDb.maintenance = { active: false, message: msgInput };
+    } else {
+        multiDb.maintenance.message = msgInput;
+    }
+    saveDB();
+    renderSuperAdminPanel();
+    alert("Pesan pemberitahuan maintenance berhasil diperbarui!");
 }
 
 function setSchoolStatus(npsn, newStatus) {
