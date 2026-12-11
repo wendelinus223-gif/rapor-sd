@@ -213,8 +213,10 @@ function enforceMaintenanceKickout() {
     const isMaint = multiDb?.maintenance?.active === true;
     const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true';
     const role = sessionStorage.getItem('RAPOR_USER_ROLE');
+    const isSuperAdminTest = sessionStorage.getItem('RAPOR_SUPERADMIN_IMPERSONATE') === 'true';
 
-    if (isMaint && loggedIn && role !== 'superadmin') {
+    // Kecualikan Super Admin dan sesi Uji Coba Super Admin dari kickout maintenance
+    if (isMaint && loggedIn && role !== 'superadmin' && !isSuperAdminTest) {
         const msg = multiDb?.maintenance?.message || 'Aplikasi sedang dalam pemeliharaan/pembaruan oleh pengelola.';
         sessionStorage.clear();
         alert(`⚠️ PEMBERITAHUAN MAINTENANCE\n\n${msg}\n\nSesi Anda ditutup sementara hingga pembaruan selesai.`);
@@ -334,6 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function checkAuth() {
     const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN');
     const savedRole = sessionStorage.getItem('RAPOR_USER_ROLE');
+    const isSuperAdminTest = sessionStorage.getItem('RAPOR_SUPERADMIN_IMPERSONATE') === 'true';
 
     if (loggedIn === 'true' && savedRole === 'superadmin') {
         currentUserRole = 'superadmin';
@@ -342,7 +345,8 @@ function checkAuth() {
         return;
     }
 
-    if (multiDb?.maintenance?.active === true && loggedIn === 'true') {
+    // Jika maintenance aktif dan bukan mode uji coba Super Admin, jalankan kickout
+    if (multiDb?.maintenance?.active === true && loggedIn === 'true' && !isSuperAdminTest) {
         enforceMaintenanceKickout();
         return;
     }
@@ -365,11 +369,15 @@ function checkAuth() {
         
         const userDisplay = document.getElementById('user-display');
         if (userDisplay) {
+            const btnBackSuperAdmin = isSuperAdminTest
+                ? `<button type="button" onclick="returnToSuperAdmin()" class="ml-2 px-2 py-0.5 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 rounded font-extrabold shadow transition-all">⬅ Kembali ke Super Admin</button>`
+                : '';
+
             if (currentUserRole === 'admin') {
-                userDisplay.innerHTML = `${db.sekolah.namaSekolah} <span class="px-1.5 py-0.5 text-[9px] bg-blue-500/20 text-blue-300 rounded font-bold">Admin Sekolah</span>`;
+                userDisplay.innerHTML = `${db.sekolah.namaSekolah} <span class="px-1.5 py-0.5 text-[9px] bg-blue-500/20 text-blue-300 rounded font-bold">Admin Sekolah</span>${btnBackSuperAdmin}`;
             } else {
                 const wObj = db.wali ? db.wali.find(w => w.kelas === currentWaliKelas) : null;
-                userDisplay.innerHTML = `${wObj ? wObj.nama : 'Wali Kelas'} <span class="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-300 rounded font-bold">Wali Kelas ${currentWaliKelas}</span>`;
+                userDisplay.innerHTML = `${wObj ? wObj.nama : 'Wali Kelas'} <span class="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-300 rounded font-bold">Wali Kelas ${currentWaliKelas}</span>${btnBackSuperAdmin}`;
             }
         }
     } else {
@@ -502,6 +510,7 @@ if (formLoginEl) {
                 sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
                 sessionStorage.removeItem('RAPOR_CURRENT_NPSN');
                 sessionStorage.removeItem('RAPOR_WALI_KELAS');
+                sessionStorage.removeItem('RAPOR_SUPERADMIN_IMPERSONATE');
                 renderSuperAdminPanel();
                 return;
             }
@@ -543,6 +552,7 @@ if (formLoginEl) {
                     sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
                     sessionStorage.setItem('RAPOR_USER_ROLE', 'admin');
                     sessionStorage.removeItem('RAPOR_WALI_KELAS');
+                    sessionStorage.removeItem('RAPOR_SUPERADMIN_IMPERSONATE');
                     sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
                     
                     db = schoolAcc;
@@ -590,6 +600,7 @@ if (formLoginEl) {
                             sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
                             sessionStorage.setItem('RAPOR_USER_ROLE', 'wali');
                             sessionStorage.setItem('RAPOR_WALI_KELAS', currentWaliKelas);
+                            sessionStorage.removeItem('RAPOR_SUPERADMIN_IMPERSONATE');
                             sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
 
                             db = school;
@@ -2152,6 +2163,7 @@ function printRaporF4() {
     `);
     printWin.document.close();
 }
+
 // === FITUR ADMINISTRASI WALI KELAS (DOKUMEN + ABSENSI BULANAN) ===
 function initAdministrasiData() {
     if (!db) return;
@@ -2670,7 +2682,10 @@ function renderSuperAdminPanel() {
                     </td>
                     <td class="p-3 text-slate-300">${sc.waOperator || '-'}</td>
                     <td class="p-3 text-center">${statusBadge}</td>
-                    <td class="p-3 text-center space-x-2">
+                    <td class="p-3 text-center space-x-1.5">
+                        <button type="button" onclick="impersonateSchool('${npsn}')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg" title="Masuk ke Rapor sekolah ini untuk pengujian">
+                            🔍 Masuk Rapor
+                        </button>
                         ${isPending
                             ? `<button type="button" onclick="setSchoolStatus('${npsn}', 'active')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg">Setujui / Aktifkan</button>`
                             : `<button type="button" onclick="setSchoolStatus('${npsn}', 'pending')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg">Nonaktifkan</button>`
@@ -2802,4 +2817,47 @@ function deleteSchool(npsn) {
         saveDB();
         renderSuperAdminPanel();
     }
+}
+
+// === FITUR LOGIN UJI COBA RAPOR OLEH SUPER ADMIN ===
+function impersonateSchool(npsn) {
+    if (!multiDb.schools || !multiDb.schools[npsn]) {
+        alert("Data sekolah tidak ditemukan!");
+        return;
+    }
+
+    const schoolAcc = normalizeSchoolData(multiDb.schools[npsn], npsn);
+    
+    currentNpsn = npsn;
+    currentUserRole = 'admin';
+    currentWaliKelas = null;
+    selectedKelasFilter = 'SEMUA';
+    selectedAdmKelas = 'SEMUA';
+    currentSiswaIndex = 0;
+    currentTab = 'dashboard';
+
+    sessionStorage.setItem('RAPOR_CURRENT_NPSN', currentNpsn);
+    sessionStorage.setItem('RAPOR_USER_ROLE', 'admin');
+    sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
+    sessionStorage.setItem('RAPOR_SUPERADMIN_IMPERSONATE', 'true');
+    sessionStorage.removeItem('RAPOR_WALI_KELAS');
+
+    db = schoolAcc;
+    checkAuth();
+    renderView();
+}
+
+function returnToSuperAdmin() {
+    currentNpsn = null;
+    currentUserRole = 'superadmin';
+    currentWaliKelas = null;
+    db = null;
+
+    sessionStorage.setItem('RAPOR_USER_ROLE', 'superadmin');
+    sessionStorage.setItem('RAPOR_LOGGED_IN', 'true');
+    sessionStorage.removeItem('RAPOR_CURRENT_NPSN');
+    sessionStorage.removeItem('RAPOR_WALI_KELAS');
+    sessionStorage.removeItem('RAPOR_SUPERADMIN_IMPERSONATE');
+
+    renderSuperAdminPanel();
 }
