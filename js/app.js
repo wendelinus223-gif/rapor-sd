@@ -1926,10 +1926,50 @@ function getNilaiDetails(nilaiVal) {
     return { predikat, capaian, rekomendasi };
 }
 
+// === HELPER PREDIKAT & REDAKSI KETERANGAN RATA-RATA KESELURUHAN MAPEL ===
+function getOverallPredikatDetails(avgNum) {
+    if (avgNum === '' || avgNum === null || isNaN(avgNum)) {
+        return { predikat: '-', label: '-', keterangan: '-' };
+    }
+    const val = parseFloat(avgNum);
+
+    if (val >= 90) {
+        return {
+            predikat: 'A',
+            label: 'A (Sangat Baik)',
+            keterangan: 'Ananda menunjukkan penguasaan kompetensi yang sangat baik secara menyeluruh pada seluruh mata pelajaran. Ananda konsisten melampaui kriteria ketercapaian tujuan pembelajaran, aktif dalam proses belajar, serta mampu menerapkan pemahaman konsep dengan sangat optimal. Pertahankan prestasi gemilang ini dan terus kembangkan potensi diri di masa mendatang.'
+        };
+    } else if (val >= 80) {
+        return {
+            predikat: 'B',
+            label: 'B (Baik)',
+            keterangan: 'Ananda menunjukkan penguasaan kompetensi yang baik pada sebagian besar mata pelajaran. Ananda telah memenuhi kriteria ketercapaian tujuan pembelajaran dengan stabil dan mampu mengikuti kegiatan belajar secara positif. Terus tingkatkan ketelitian dan motivasi belajar agar dapat meraih hasil yang lebih maksimal.'
+        };
+    } else if (val >= 71) {
+        return {
+            predikat: 'C',
+            label: 'C (Cukup)',
+            keterangan: 'Ananda menunjukkan penguasaan kompetensi yang cukup pada keseluruhan mata pelajaran. Ananda telah mencapai batas minimal ketercapaian tujuan pembelajaran, namun masih memerlukan peningkatan konsistensi dan pemahaman materi pada beberapa mata pelajaran tertentu. Diharapkan lebih aktif bertanya dan memperbanyak latihan mandiri.'
+        };
+    } else if (val >= 50) {
+        return {
+            predikat: 'D',
+            label: 'D (Kurang)',
+            keterangan: 'Ananda menunjukkan penguasaan kompetensi yang masih kurang pada sebagian besar mata pelajaran dan belum mencapai kriteria ketercapaian tujuan pembelajaran secara optimal. Ananda memerlukan bimbingan intensif, pendampingan belajar secara berkala, serta evaluasi kebiasaan belajar bersama orang tua dan guru.'
+        };
+    } else {
+        return {
+            predikat: 'E',
+            label: 'E (Sangat Kurang)',
+            keterangan: 'Ananda menunjukkan penguasaan kompetensi yang sangat kurang pada hampir seluruh mata pelajaran dan belum memenuhi kriteria minimal ketuntasan belajar. Diperlukan perhatian khusus, pendampingan belajar secara intensif dari pihak sekolah dan orang tua, serta program remedial terstruktur untuk mengejar ketertinggalan materi.'
+        };
+    }
+}
+
 // === HELPER RATA-RATA KESELURUHAN MAPEL & PREDIKAT ===
 function getOverallRaporSummary(siswa, nilaiObj) {
     if (!siswa || !nilaiObj || !nilaiObj.mapel) {
-        return { total: 0, count: 0, rataRata: '-', predikat: '-', capaian: '-' };
+        return { total: 0, count: 0, rataRata: '-', predikat: '-', label: '-', keterangan: '-' };
     }
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
     const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
@@ -1947,18 +1987,20 @@ function getOverallRaporSummary(siswa, nilaiObj) {
     });
 
     if (count === 0) {
-        return { total: 0, count: 0, rataRata: '-', predikat: '-', capaian: '-' };
+        return { total: 0, count: 0, rataRata: '-', predikat: '-', label: '-', keterangan: '-' };
     }
 
-    const avg = (total / count).toFixed(2);
-    const details = getNilaiDetails(Math.round(total / count));
+    const avgNum = total / count;
+    const avgStr = avgNum.toFixed(2);
+    const overallDet = getOverallPredikatDetails(avgNum);
 
     return {
         total,
         count,
-        rataRata: avg,
-        predikat: details.predikat,
-        capaian: details.capaian
+        rataRata: avgStr,
+        predikat: overallDet.predikat,
+        label: overallDet.label,
+        keterangan: overallDet.keterangan
     };
 }
 
@@ -2015,15 +2057,18 @@ function updateRowCalc(mapelKey) {
         });
         const elAvgAll = document.getElementById('editor-rata-keseluruhan');
         const elPredAll = document.getElementById('editor-predikat-keseluruhan');
+        const elKetAll = document.getElementById('editor-ket-keseluruhan');
         if (elAvgAll && elPredAll) {
             if (cnt > 0) {
-                const avgVal = (tot / cnt).toFixed(2);
-                const det = getNilaiDetails(Math.round(tot / cnt));
-                elAvgAll.innerText = avgVal;
-                elPredAll.innerText = det.predikat;
+                const avgNum = tot / cnt;
+                const det = getOverallPredikatDetails(avgNum);
+                elAvgAll.innerText = avgNum.toFixed(2);
+                elPredAll.innerText = det.label;
+                if (elKetAll) elKetAll.innerText = det.keterangan;
             } else {
                 elAvgAll.innerText = '-';
                 elPredAll.innerText = '-';
+                if (elKetAll) elKetAll.innerText = '-';
             }
         }
     }
@@ -2212,17 +2257,23 @@ function loadRaporEditor() {
                 </table>
             </div>
 
-            <div class="p-3 bg-blue-950/40 border border-blue-500/30 rounded-xl flex flex-wrap items-center justify-between gap-4">
-                <div class="text-xs font-bold text-slate-200 uppercase">
-                    Nilai Rata-Rata Keseluruhan Mata Pelajaran (Kolom A + Kolom B)
+            <div class="p-4 bg-blue-950/40 border border-blue-500/30 rounded-xl space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-blue-500/20 pb-2.5">
+                    <div class="text-xs font-bold text-slate-200 uppercase">
+                        Nilai Rata-Rata Keseluruhan Mata Pelajaran (Kolom A + Kolom B)
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="text-xs text-slate-300">
+                            Rata-Rata: <span id="editor-rata-keseluruhan" class="ml-1 px-2.5 py-1 bg-slate-900 border border-amber-500/40 rounded text-amber-300 font-black text-sm">${overall.rataRata}</span>
+                        </div>
+                        <div class="text-xs text-slate-300">
+                            Predikat: <span id="editor-predikat-keseluruhan" class="ml-1 px-2.5 py-1 bg-slate-900 border border-blue-500/40 rounded text-blue-400 font-black text-sm">${overall.label}</span>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex items-center gap-4">
-                    <div class="text-xs text-slate-300">
-                        Rata-Rata: <span id="editor-rata-keseluruhan" class="ml-1 px-2.5 py-1 bg-slate-900 border border-amber-500/40 rounded text-amber-300 font-black text-sm">${overall.rataRata}</span>
-                    </div>
-                    <div class="text-xs text-slate-300">
-                        Predikat: <span id="editor-predikat-keseluruhan" class="ml-1 px-2.5 py-1 bg-slate-900 border border-blue-500/40 rounded text-blue-400 font-black text-sm">${overall.predikat}</span>
-                    </div>
+                <div class="text-xs text-slate-300 leading-relaxed">
+                    <span class="font-bold text-blue-300">Keterangan Capaian Keseluruhan: </span>
+                    <span id="editor-ket-keseluruhan">${overall.keterangan}</span>
                 </div>
             </div>
 
@@ -2585,7 +2636,7 @@ function printRaporF4() {
                         <td width="30%" style="font-weight: bold; text-transform: uppercase;">Nilai Rata-Rata Keseluruhan</td>
                         <td width="7%" style="text-align: center; font-weight: bold; font-size: 10.5pt;">${overall.rataRata}</td>
                         <td width="7%" style="text-align: center; font-weight: bold; font-size: 10.5pt;">${overall.predikat}</td>
-                        <td><strong>Keterangan:</strong> Rata-rata dari ${overall.count} mata pelajaran yang dinilai.</td>
+                        <td style="text-align: justify;"><strong>Predikat ${overall.label}:</strong> ${overall.keterangan}</td>
                     </tr>
                 </tbody>
             </table>
