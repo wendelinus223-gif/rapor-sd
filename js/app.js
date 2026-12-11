@@ -1918,7 +1918,7 @@ function printRaporF4() {
             <style>
                 @page {
                     size: 215mm 330mm;
-                    margin: 12mm 14mm;
+                    margin: 10mm 14mm;
                 }
                 html, body {
                     width: 100%;
@@ -1928,39 +1928,39 @@ function printRaporF4() {
                 }
                 body {
                     font-family: 'Times New Roman', Times, serif;
-                    font-size: 11pt;
-                    line-height: 1.35;
+                    font-size: 10.5pt;
+                    line-height: 1.28;
                     color: #000;
                 }
-                .kop-table { width: 100%; border-bottom: 2.5px solid #000; padding-bottom: 8px; margin-bottom: 12px; }
-                .bio-table { width: 100%; margin-bottom: 12px; font-size: 11pt; border-collapse: collapse; }
-                .bio-table td { padding: 2.5px 4px; vertical-align: top; }
-                table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+                .kop-table { width: 100%; border-bottom: 2.5px solid #000; padding-bottom: 6px; margin-bottom: 9px; }
+                .bio-table { width: 100%; margin-bottom: 9px; font-size: 10.5pt; border-collapse: collapse; }
+                .bio-table td { padding: 2px 4px; vertical-align: top; }
+                table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 9px; }
                 table.data-table th {
                     border: 1px solid #000;
-                    padding: 6px 6px;
-                    font-size: 10.5pt;
+                    padding: 4.5px 6px;
+                    font-size: 10pt;
                     background-color: #f2f2f2;
                     text-align: center;
                     font-weight: bold;
                 }
                 table.data-table td {
                     border: 1px solid #000;
-                    padding: 6px 7px;
-                    font-size: 10pt;
-                    line-height: 1.35;
+                    padding: 4.5px 6px;
+                    font-size: 9.8pt;
+                    line-height: 1.26;
                     vertical-align: middle;
                 }
                 .title-sec {
                     font-weight: bold;
-                    font-size: 11pt;
-                    margin-top: 10px;
-                    margin-bottom: 5px;
+                    font-size: 10.5pt;
+                    margin-top: 8px;
+                    margin-bottom: 4px;
                     text-transform: uppercase;
                 }
                 .page-two {
                     page-break-before: always;
-                    padding-top: 4mm;
+                    padding-top: 2mm;
                 }
                 .box-catatan {
                     border: 1px solid #000;
@@ -1986,18 +1986,18 @@ function printRaporF4() {
             <table class="kop-table">
                 <tr>
                     <td width="14%" style="text-align: center; vertical-align: middle;">
-                        <img src="${db.sekolah.logoUrl}" style="height: 68px; width: auto;" onerror="this.style.display='none'">
+                        <img src="${db.sekolah.logoUrl}" style="height: 62px; width: auto;" onerror="this.style.display='none'">
                     </td>
                     <td style="text-align: center; vertical-align: middle;">
-                        <div style="font-size: 12pt; font-weight: bold; text-transform: uppercase;">${db.sekolah.pemerintahYayasan}</div>
-                        <div style="font-size: 16pt; font-weight: bold; text-transform: uppercase; margin: 2px 0;">${db.sekolah.namaSekolah}</div>
+                        <div style="font-size: 11.5pt; font-weight: bold; text-transform: uppercase;">${db.sekolah.pemerintahYayasan}</div>
+                        <div style="font-size: 15.5pt; font-weight: bold; text-transform: uppercase; margin: 1.5px 0;">${db.sekolah.namaSekolah}</div>
                         <div style="font-size: 9.5pt;">${db.sekolah.alamat} | Kode Pos: ${db.sekolah.kodePosTelp}</div>
                     </td>
                     <td width="14%"></td>
                 </tr>
             </table>
 
-            <div style="text-align: center; font-weight: bold; font-size: 12.5pt; text-transform: uppercase; margin-bottom: 12px;">
+            <div style="text-align: center; font-weight: bold; font-size: 12pt; text-transform: uppercase; margin-bottom: 9px;">
                 LAPORAN HASIL PENCAPAIAN KOMPETENSI PESERTA DIDIK
             </div>
 
@@ -2152,7 +2152,6 @@ function printRaporF4() {
     `);
     printWin.document.close();
 }
-
 // === FITUR ADMINISTRASI WALI KELAS (DOKUMEN + ABSENSI BULANAN) ===
 function initAdministrasiData() {
     if (!db) return;
