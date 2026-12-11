@@ -1926,6 +1926,42 @@ function getNilaiDetails(nilaiVal) {
     return { predikat, capaian, rekomendasi };
 }
 
+// === HELPER RATA-RATA KESELURUHAN MAPEL & PREDIKAT ===
+function getOverallRaporSummary(siswa, nilaiObj) {
+    if (!siswa || !nilaiObj || !nilaiObj.mapel) {
+        return { total: 0, count: 0, rataRata: '-', predikat: '-', capaian: '-' };
+    }
+    const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
+    const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
+    const allTargetMapel = [...listKolomA, ...MAPEL_KOLOM_B];
+
+    let total = 0;
+    let count = 0;
+
+    allTargetMapel.forEach(m => {
+        const val = nilaiObj.mapel[m]?.nilai;
+        if (val !== '' && val !== null && val !== undefined && !isNaN(val)) {
+            total += parseFloat(val);
+            count++;
+        }
+    });
+
+    if (count === 0) {
+        return { total: 0, count: 0, rataRata: '-', predikat: '-', capaian: '-' };
+    }
+
+    const avg = (total / count).toFixed(2);
+    const details = getNilaiDetails(Math.round(total / count));
+
+    return {
+        total,
+        count,
+        rataRata: avg,
+        predikat: details.predikat,
+        capaian: details.capaian
+    };
+}
+
 // === KALKULATOR RATA-RATA OTOMATIS MAPEL (3x UH + UTS + UAS) ===
 function updateRowCalc(mapelKey) {
     const parseVal = (id) => {
@@ -1962,6 +1998,35 @@ function updateRowCalc(mapelKey) {
     if (predEl) predEl.innerText = details.predikat;
     if (capEl) capEl.innerText = details.capaian;
     if (rekEl) rekEl.innerText = details.rekomendasi;
+
+    // Perbarui tampilan rata-rata keseluruhan secara real-time di editor
+    const siswa = getSelectedSiswa();
+    if (siswa) {
+        const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
+        const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
+        const allTarget = [...listKolomA, ...MAPEL_KOLOM_B];
+        let tot = 0, cnt = 0;
+        allTarget.forEach(m => {
+            const el = document.getElementById(`input-nilai-${m}`);
+            if (el && el.value !== '' && !isNaN(el.value)) {
+                tot += parseFloat(el.value);
+                cnt++;
+            }
+        });
+        const elAvgAll = document.getElementById('editor-rata-keseluruhan');
+        const elPredAll = document.getElementById('editor-predikat-keseluruhan');
+        if (elAvgAll && elPredAll) {
+            if (cnt > 0) {
+                const avgVal = (tot / cnt).toFixed(2);
+                const det = getNilaiDetails(Math.round(tot / cnt));
+                elAvgAll.innerText = avgVal;
+                elPredAll.innerText = det.predikat;
+            } else {
+                elAvgAll.innerText = '-';
+                elPredAll.innerText = '-';
+            }
+        }
+    }
 }
 
 function loadRaporEditor() {
@@ -2007,6 +2072,7 @@ function loadRaporEditor() {
     if (!nilaiData.keputusan) nilaiData.keputusan = 'Naik Kelas';
 
     const rank = getSiswaRank(siswa);
+    const overall = getOverallRaporSummary(siswa, nilaiData);
     const isGenap = db.sekolah.semester.includes('2') || db.sekolah.semester.toLowerCase().includes('genap');
 
     const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
@@ -2144,6 +2210,20 @@ function loadRaporEditor() {
                         ${renderTableMapel(MAPEL_KOLOM_B)}
                     </tbody>
                 </table>
+            </div>
+
+            <div class="p-3 bg-blue-950/40 border border-blue-500/30 rounded-xl flex flex-wrap items-center justify-between gap-4">
+                <div class="text-xs font-bold text-slate-200 uppercase">
+                    Nilai Rata-Rata Keseluruhan Mata Pelajaran (Kolom A + Kolom B)
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-xs text-slate-300">
+                        Rata-Rata: <span id="editor-rata-keseluruhan" class="ml-1 px-2.5 py-1 bg-slate-900 border border-amber-500/40 rounded text-amber-300 font-black text-sm">${overall.rataRata}</span>
+                    </div>
+                    <div class="text-xs text-slate-300">
+                        Predikat: <span id="editor-predikat-keseluruhan" class="ml-1 px-2.5 py-1 bg-slate-900 border border-blue-500/40 rounded text-blue-400 font-black text-sm">${overall.predikat}</span>
+                    </div>
+                </div>
             </div>
 
             <div class="pt-2">
@@ -2368,6 +2448,7 @@ function printRaporF4() {
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
     const isGenap = db.sekolah.semester.includes('2') || db.sekolah.semester.toLowerCase().includes('genap');
     const listKolomA = isKelasTinggi ? MAPEL_KOLOM_A : MAPEL_KOLOM_A.filter(m => m !== 'IPAS');
+    const overall = getOverallRaporSummary(siswa, nilaiObj);
 
     const printWin = window.open('', '_blank');
     if (!printWin) {
@@ -2495,6 +2576,17 @@ function printRaporF4() {
                             </tr>
                         `;
                     }).join('')}
+                </tbody>
+            </table>
+
+            <table class="data-table" style="margin-top: -4px; margin-bottom: 9px;">
+                <tbody>
+                    <tr style="background-color: #f2f2f2;">
+                        <td width="30%" style="font-weight: bold; text-transform: uppercase;">Nilai Rata-Rata Keseluruhan</td>
+                        <td width="7%" style="text-align: center; font-weight: bold; font-size: 10.5pt;">${overall.rataRata}</td>
+                        <td width="7%" style="text-align: center; font-weight: bold; font-size: 10.5pt;">${overall.predikat}</td>
+                        <td><strong>Keterangan:</strong> Rata-rata dari ${overall.count} mata pelajaran yang dinilai.</td>
+                    </tr>
                 </tbody>
             </table>
 
