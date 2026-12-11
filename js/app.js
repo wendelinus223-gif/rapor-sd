@@ -258,7 +258,6 @@ if (typeof realDB !== 'undefined') {
             updateMaintenanceLoginBanner();
             enforceMaintenanceKickout();
 
-            // Jangan ganggu/re-render layar jika pengguna sedang membuka form modal edit/tambah
             const isModalOpen = !document.getElementById('siswa-modal')?.classList.contains('hidden');
 
             if (!isFirebaseLoaded && sessionStorage.getItem('RAPOR_LOGGED_IN') === 'true') {
@@ -270,7 +269,6 @@ if (typeof realDB !== 'undefined') {
                     renderView();
                 }
             } else if (isFirebaseLoaded && db && !isModalOpen && currentUserRole !== 'superadmin') {
-                // Perbarui tabel secara senyap hanya di tab daftar siswa/administrasi agar data kelas lain tidak bertabrakan
                 if (currentTab === 'identitas-siswa') {
                     initSiswaTable();
                 }
@@ -295,8 +293,6 @@ function saveDB(scope = 'auto') {
     localStorage.setItem('RAPOR_SD_MULTI_DB', JSON.stringify(multiDb));
 
     if (typeof realDB !== 'undefined') {
-        // Jika yang login adalah Wali Kelas, KUNCI penyimpanan hanya pada data kelasnya saja
-        // Menggunakan Firebase Transaction agar tidak pernah menimpa inputan Wali Kelas lain!
         if (currentUserRole === 'wali' && currentWaliKelas && currentNpsn && scope !== 'full') {
             const kelasSaya = currentWaliKelas;
             const siswaKelasSaya = (db.siswa || []).filter(s => s.kelas === kelasSaya);
@@ -309,32 +305,27 @@ function saveDB(scope = 'auto') {
             schoolRef.transaction((serverSchool) => {
                 if (!serverSchool) return sanitizeFirebaseKeys(db);
 
-                // 1. Gabungkan Siswa: pertahankan siswa kelas lain dari server, ganti hanya siswa kelas ini
                 const otherSiswa = Array.isArray(serverSchool.siswa)
                     ? serverSchool.siswa.filter(s => s && s.kelas !== kelasSaya)
                     : [];
                 serverSchool.siswa = [...otherSiswa, ...siswaKelasSaya];
 
-                // 2. Gabungkan Nilai: pertahankan nilai siswa kelas lain dari server, ganti hanya nilai siswa kelas ini
                 const otherSiswaNisn = new Set(otherSiswa.map(s => String(s.nisn)));
                 const otherNilai = Array.isArray(serverSchool.nilai)
                     ? serverSchool.nilai.filter(n => n && otherSiswaNisn.has(String(n.nisn)))
                     : [];
                 serverSchool.nilai = [...otherNilai, ...nilaiKelasSaya];
 
-                // 3. Perbarui profil Wali Kelas ini saja
                 if (waliObjSaya && Array.isArray(serverSchool.wali)) {
                     const wIdx = serverSchool.wali.findIndex(w => w && w.kelas === kelasSaya);
                     if (wIdx !== -1) serverSchool.wali[wIdx] = waliObjSaya;
                 }
 
-                // 4. Gabungkan Administrasi Dokumen: pertahankan dokumen kelas lain, ganti hanya dokumen kelas ini
                 const otherAdm = Array.isArray(serverSchool.administrasi)
                     ? serverSchool.administrasi.filter(a => a && a.kelas !== kelasSaya)
                     : [];
                 serverSchool.administrasi = [...admKelasSaya, ...otherAdm];
 
-                // 5. Gabungkan Absensi Bulanan hanya untuk NISN siswa kelas ini
                 if (!serverSchool.absensiBulanan) serverSchool.absensiBulanan = {};
                 if (db.absensiBulanan) {
                     Object.keys(db.absensiBulanan).forEach(bulan => {
@@ -354,7 +345,6 @@ function saveDB(scope = 'auto') {
             return;
         }
 
-        // Untuk Admin Sekolah / Super Admin, simpan seluruh struktur multiDb
         realDB.ref('multiDb').set(multiDb).catch(err => {
             console.error("Gagal menyimpan ke Firebase:", err);
         });
@@ -399,6 +389,24 @@ function getSelectedSiswa() {
     return firstSiswa;
 }
 
+// Helper mengambil nama Orang Tua / Wali siswa untuk Tanda Tangan Rapor
+function getNamaOrtuWaliRapor(siswa) {
+    if (!siswa) return '';
+    const cleanVal = (v) => {
+        const str = String(v || '').trim();
+        if (!str || str === '-' || str === '--' || str === '.' || str.toLowerCase() === 'tidak ada') return '';
+        return str;
+    };
+    const wali = cleanVal(siswa.namaWali);
+    const ayah = cleanVal(siswa.ayah);
+    const ibu = cleanVal(siswa.ibu);
+
+    if (wali) return wali;
+    if (ayah) return ayah;
+    if (ibu) return ibu;
+    return '';
+}
+
 // === INISIALISASI APLIKASI ===
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -409,6 +417,28 @@ document.addEventListener('DOMContentLoaded', () => {
         renderSuperAdminPanel();
     } else if (db) {
         renderView();
+    }
+});
+
+// Delegasi klik otomatis untuk tombol "Unduh Form Biodata" & "Unduh Form Nilai" apapun nama/id tombol di HTML
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button, a');
+    if (!btn) return;
+    const txt = (btn.innerText || btn.textContent || '').trim().toLowerCase();
+    const idAttr = (btn.id || '').toLowerCase();
+
+    if (
+        (txt.includes('unduh') || txt.includes('download') || txt.includes('template')) &&
+        (txt.includes('biodata') || idAttr.includes('biodata'))
+    ) {
+        e.preventDefault();
+        downloadFormBiodata();
+    } else if (
+        (txt.includes('unduh') || txt.includes('download') || txt.includes('template')) &&
+        (txt.includes('nilai') || idAttr.includes('nilai'))
+    ) {
+        e.preventDefault();
+        downloadFormNilai();
     }
 });
 
@@ -1295,6 +1325,137 @@ function printLembarIdentitas(uidOrIdx) {
     printWin.document.close();
 }
 
+// === UNDUH FORM BIODATA PESERTA DIDIK (EXCEL / CSV & FORMULIR CETAK) ===
+function downloadFormBiodata() {
+    if (!db || !db.sekolah) {
+        alert("Data sekolah belum dimuat.");
+        return;
+    }
+
+    const kelasLabel = currentUserRole === 'wali'
+        ? `Kelas_${currentWaliKelas}`
+        : (selectedKelasFilter !== 'SEMUA' ? `Kelas_${selectedKelasFilter}` : 'Semua_Kelas');
+
+    const headers = [
+        'No', 'Kelas', 'NIS', 'NISN', 'Nama Lengkap Peserta Didik', 'Tempat Tanggal Lahir',
+        'Jenis Kelamin (Laki-Laki/Perempuan)', 'Agama', 'Status dalam Keluarga', 'Anak Ke-',
+        'Alamat Peserta Didik', 'Nomor Telepon', 'Sekolah Asal (TK)', 'Diterima di Kelas',
+        'Tanggal Diterima', 'Nama Ayah', 'Nama Ibu', 'Alamat Orang Tua',
+        'Pekerjaan Ayah', 'Pekerjaan Ibu', 'Nama Wali (Jika Ada)', 'Alamat Wali', 'Pekerjaan Wali'
+    ];
+
+    const existingSiswa = getActiveFilteredSiswa();
+    const rows = existingSiswa.length > 0
+        ? existingSiswa.map((s, idx) => [
+            idx + 1, s.kelas || '', s.nis || '', s.nisn || '', s.nama || '', s.ttl || '',
+            s.jk || '', s.agama || '', s.statusKeluarga || '', s.anakKe || '',
+            s.alamat || '', s.telp || '', s.sekolahAsal || '', s.diterimaKelas || '',
+            s.diterimaTanggal || '', s.ayah || '', s.ibu || '', s.alamatOrangTua || '',
+            s.pekerjaanAyah || '', s.pekerjaanIbu || '', s.namaWali || '-', s.alamatWali || '-', s.pekerjaanWali || '-'
+        ])
+        : Array.from({ length: 10 }, (_, i) => [
+            i + 1, currentUserRole === 'wali' ? currentWaliKelas : '', '', '', '', '',
+            '', '', 'Anak Kandung', '', '', '', '', 'I', '', '', '', '', '', '', '-', '-', '-'
+        ]);
+
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvContent = '\uFEFF' + [
+        headers.map(escapeCsv).join(';'),
+        ...rows.map(r => r.map(escapeCsv).join(';'))
+    ].join('\r\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `FORM_BIODATA_SISWA_${(db.sekolah.namaSekolah || 'SD').replace(/\s+/g, '_')}_${kelasLabel}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+function unduhFormBiodata() { downloadFormBiodata(); }
+function exportBiodataTemplate() { downloadFormBiodata(); }
+function downloadTemplateBiodata() { downloadFormBiodata(); }
+
+// === UNDUH FORM NILAI RAPOR (EXCEL / CSV PER KELAS) ===
+function downloadFormNilai() {
+    if (!db || !db.sekolah) {
+        alert("Data sekolah belum dimuat.");
+        return;
+    }
+
+    const filteredSiswa = getActiveFilteredSiswa();
+    const kelasLabel = currentUserRole === 'wali'
+        ? `Kelas_${currentWaliKelas}`
+        : (selectedKelasFilter !== 'SEMUA' ? `Kelas_${selectedKelasFilter}` : 'Semua_Kelas');
+
+    const mapelHeaders = [];
+    ALL_MAPEL_HEADER.forEach(m => {
+        mapelHeaders.push(`${m} [UH1]`, `${m} [UH2]`, `${m} [UH3]`, `${m} [UTS]`, `${m} [UAS]`, `${m} [Rata2]`);
+    });
+
+    const headers = [
+        'No', 'Kelas', 'NIS', 'NISN', 'Nama Peserta Didik',
+        ...mapelHeaders,
+        'Ekstra 1 (Nama)', 'Ekstra 1 (Predikat)', 'Ekstra 1 (Ket)',
+        'Ekstra 2 (Nama)', 'Ekstra 2 (Predikat)', 'Ekstra 2 (Ket)',
+        'Ekstra 3 (Nama)', 'Ekstra 3 (Predikat)', 'Ekstra 3 (Ket)',
+        'Sakit (Hari)', 'Izin (Hari)', 'Tanpa Keterangan (Hari)', 'Catatan Wali Kelas'
+    ];
+
+    const rows = filteredSiswa.length > 0
+        ? filteredSiswa.map((s, idx) => {
+            const nObj = (db.nilai || []).find(n => n.nisn === s.nisn) || { mapel: {}, ekstra: [], absensi: {}, catatan: '' };
+            const nilaiCols = [];
+            ALL_MAPEL_HEADER.forEach(m => {
+                const mData = nObj.mapel?.[m] || {};
+                nilaiCols.push(
+                    mData.uh1 ?? '', mData.uh2 ?? '', mData.uh3 ?? '',
+                    mData.uts ?? '', mData.uas ?? '', mData.nilai ?? ''
+                );
+            });
+            const e0 = nObj.ekstra?.[0] || { nama: 'Pramuka', predikat: '', ket: '' };
+            const e1 = nObj.ekstra?.[1] || { nama: 'UKS / Dokter Cilik', predikat: '', ket: '' };
+            const e2 = nObj.ekstra?.[2] || { nama: 'Olahraga / Seni', predikat: '', ket: '' };
+
+            return [
+                idx + 1, s.kelas || '', s.nis || '', s.nisn || '', s.nama || '',
+                ...nilaiCols,
+                e0.nama, e0.predikat, e0.ket,
+                e1.nama, e1.predikat, e1.ket,
+                e2.nama, e2.predikat, e2.ket,
+                nObj.absensi?.sakit ?? 0, nObj.absensi?.izin ?? 0, nObj.absensi?.alpa ?? 0,
+                nObj.catatan || ''
+            ];
+        })
+        : Array.from({ length: 10 }, (_, i) => [
+            i + 1, currentUserRole === 'wali' ? currentWaliKelas : '', '', '', '',
+            ...Array(ALL_MAPEL_HEADER.length * 6).fill(''),
+            'Pramuka', '', '', 'UKS / Dokter Cilik', '', '', 'Olahraga / Seni', '', '',
+            0, 0, 0, ''
+        ]);
+
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvContent = '\uFEFF' + [
+        headers.map(escapeCsv).join(';'),
+        ...rows.map(r => r.map(escapeCsv).join(';'))
+    ].join('\r\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `FORM_NILAI_RAPOR_${(db.sekolah.namaSekolah || 'SD').replace(/\s+/g, '_')}_${kelasLabel}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+function unduhFormNilai() { downloadFormNilai(); }
+function exportNilaiTemplate() { downloadFormNilai(); }
+function downloadTemplateNilai() { downloadFormNilai(); }
+
 function initWaliTable() {
     if (!db) return;
     const tbody = document.getElementById('table-body-wali');
@@ -1492,12 +1653,10 @@ function saveFullSiswa(e) {
     const editKey = document.getElementById('edit-siswa-index').value;
     const isNew = editKey === 'NEW' || editKey === '-1';
 
-    // Kunci kelas tujuan secara mutlak jika akun adalah Wali Kelas
     const targetKelas = currentUserRole === 'wali' ? currentWaliKelas : document.getElementById('f-kelas').value;
     const newNisn = document.getElementById('f-nisn').value.trim();
     const newNis = document.getElementById('f-nis').value.trim();
 
-    // Cegah duplikasi NISN dengan siswa lain
     const duplicateNisn = db.siswa.find(s => String(s.nisn).trim() === newNisn && (isNew || s.uid !== editKey));
     if (duplicateNisn) {
         alert(`NISN ${newNisn} sudah digunakan oleh siswa "${duplicateNisn.nama}" (Kelas ${duplicateNisn.kelas}). Harap gunakan NISN yang berbeda!`);
@@ -1573,7 +1732,6 @@ function saveFullSiswa(e) {
             pekerjaanWali: document.getElementById('f-pekerjaanWali').value.trim()
         };
 
-        // Jika NISN ikut diubah, sinkronkan relasi NISN di data nilai
         if (oldNisn !== newNisn && Array.isArray(db.nilai)) {
             const nilaiRef = db.nilai.find(n => n.nisn === oldNisn);
             if (nilaiRef) nilaiRef.nisn = newNisn;
@@ -2073,6 +2231,11 @@ function printRaporF4() {
     }
 
     const wali = db.wali.find(w => w.kelas === siswa.kelas) || { nama: '................', nip: '................' };
+    const namaOrtuWali = getNamaOrtuWaliRapor(siswa);
+    const ttdOrtuWaliHTML = namaOrtuWali
+        ? `<strong><u>${namaOrtuWali}</u></strong>`
+        : `<strong>( ..................................... )</strong>`;
+
     const nilaiObj = db.nilai.find(n => n.nisn === siswa.nisn) || { mapel: {}, ekstra: [], absensi: {}, catatan: '', keputusan: 'Naik Kelas' };
     const isKelasTinggi = ['III', 'IV', 'V', 'VI'].includes(siswa.kelas);
     const isGenap = db.sekolah.semester.includes('2') || db.sekolah.semester.toLowerCase().includes('genap');
@@ -2262,7 +2425,7 @@ function printRaporF4() {
                         <td style="width: 50%;">
                             Mengetahui,<br>Orang Tua / Wali Peserta Didik
                             <br><br><br><br><br>
-                            <strong>( ..................................... )</strong>
+                            ${ttdOrtuWaliHTML}
                         </td>
                         <td style="width: 50%;">
                             ${db.sekolah.tempatTanggalCetak}<br>Wali Kelas ${siswa.kelas}
