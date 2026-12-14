@@ -3911,3 +3911,257 @@ function uploadFormBiodataCSV(event) {
     };
     reader.readAsText(file);
 }
+
+// =========================================================================
+// FORM BIODATA & NILAI RAPOR DALAM FORMAT EXCEL (.XLSX) RAPI
+// =========================================================================
+
+// 1. UNDUH TEMPLATE EXCEL BIODATA SISWA
+function downloadFormBiodataExcel() {
+    if (typeof XLSX === 'undefined') return alert("Pustaka Excel belum termuat. Periksa koneksi internet Anda.");
+
+    const activeKelas = (typeof currentUser !== 'undefined' && currentUser?.role === 'WALI')
+        ? currentUser.kelas
+        : (document.getElementById('filter-adm-kelas')?.value || 'VI');
+    const targetKelas = activeKelas === 'SEMUA' ? 'VI' : activeKelas;
+
+    const headers = [
+        "No", "Nama Lengkap", "Kelas (I-VI)", "NIS", "NISN",
+        "Tempat Tanggal Lahir", "Jenis Kelamin (Laki-Laki/Perempuan)",
+        "Agama", "Status Keluarga", "Anak Ke", "Alamat Siswa",
+        "Telepon", "Sekolah Asal", "Diterima di Kelas", "Diterima Tanggal",
+        "Nama Ayah", "Nama Ibu", "Alamat Orang Tua",
+        "Pekerjaan Ayah", "Pekerjaan Ibu",
+        "Nama Wali", "Alamat Wali", "Pekerjaan Wali"
+    ];
+
+    const sampleRow = [
+        1, "CONTOH: MARIA GORETI", targetKelas, "1024", "0145678901",
+        "Soe, 12 Mei 2014", "Perempuan", "Katolik", "Anak Kandung", 1,
+        "Jl. Diponegoro No. 10, Soe", "-", "TK Negeri Pembina", "I", "15 Juli 2020",
+        "Yohanes Goreti", "Theresia Kase", "Jl. Diponegoro No. 10, Soe",
+        "Petani", "Ibu Rumah Tangga", "-", "-", "-"
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+
+    // Atur lebar kolom agar rapi saat dibuka di Excel
+    ws['!cols'] = [
+        { wch: 5 },  { wch: 28 }, { wch: 13 }, { wch: 12 }, { wch: 15 },
+        { wch: 24 }, { wch: 28 }, { wch: 14 }, { wch: 18 }, { wch: 10 },
+        { wch: 30 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 18 },
+        { wch: 24 }, { wch: 24 }, { wch: 30 }, { wch: 18 }, { wch: 18 },
+        { wch: 20 }, { wch: 24 }, { wch: 18 }
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Template Biodata");
+    XLSX.writeFile(wb, `Template_Biodata_Siswa_Kelas_${targetKelas}.xlsx`);
+}
+
+// 2. IMPOR BIODATA SISWA DARI FILE EXCEL (.XLSX / .XLS)
+function uploadFormBiodataExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+
+            if (rows.length < 2) return alert("File Excel kosong atau tidak sesuai format template.");
+
+            let importedCount = 0;
+            const lockedKelas = (typeof currentUser !== 'undefined' && currentUser?.role === 'WALI') ? currentUser.kelas : null;
+
+            for (let i = 1; i < rows.length; i++) {
+                const r = rows[i];
+                const nama = String(r[1] || "").trim();
+                if (!nama || nama.toUpperCase().startsWith("CONTOH:")) continue;
+
+                const kelasRaw = String(r[2] || "I").trim().toUpperCase();
+                const kelasFinal = lockedKelas || (["I","II","III","IV","V","VI"].includes(kelasRaw) ? kelasRaw : "I");
+                const nis = String(r[3] || "").trim();
+                const nisn = String(r[4] || "").trim();
+
+                const newSiswa = {
+                    nama: nama,
+                    kelas: kelasFinal,
+                    nis: nis,
+                    nisn: nisn,
+                    ttl: String(r[5] || "-").trim(),
+                    jk: String(r[6] || "Laki-Laki").trim(),
+                    agama: String(r[7] || "Katolik").trim(),
+                    statusKeluarga: String(r[8] || "Anak Kandung").trim(),
+                    anakKe: Number(r[9]) || 1,
+                    alamat: String(r[10] || "-").trim(),
+                    telp: String(r[11] || "-").trim(),
+                    sekolahAsal: String(r[12] || "-").trim(),
+                    diterimaKelas: String(r[13] || "I").trim(),
+                    diterimaTanggal: String(r[14] || "-").trim(),
+                    ayah: String(r[15] || "-").trim(),
+                    ibu: String(r[16] || "-").trim(),
+                    alamatOrangTua: String(r[17] || "-").trim(),
+                    pekerjaanAyah: String(r[18] || "-").trim(),
+                    pekerjaanIbu: String(r[19] || "-").trim(),
+                    namaWali: String(r[20] || "-").trim(),
+                    alamatWali: String(r[21] || "-").trim(),
+                    pekerjaanWali: String(r[22] || "-").trim(),
+                    nilai: {},
+                    ekskul: [],
+                    absensi: { sakit: 0, izin: 0, alpha: 0 },
+                    catatan: "",
+                    keputusan: "Naik ke Kelas berikutnya"
+                };
+
+                const existingIdx = appData.siswa.findIndex(s => s.nisn && s.nisn === nisn);
+                if (existingIdx !== -1) {
+                    appData.siswa[existingIdx] = {
+                        ...appData.siswa[existingIdx],
+                        ...newSiswa,
+                        nilai: appData.siswa[existingIdx].nilai || {},
+                        ekskul: appData.siswa[existingIdx].ekskul || [],
+                        absensi: appData.siswa[existingIdx].absensi || { sakit: 0, izin: 0, alpha: 0 },
+                        catatan: appData.siswa[existingIdx].catatan || ""
+                    };
+                } else {
+                    appData.siswa.push(newSiswa);
+                }
+                importedCount++;
+            }
+
+            saveData();
+            if (typeof renderSiswaTable === 'function') renderSiswaTable();
+            if (typeof renderSiswaDropdown === 'function') renderSiswaDropdown();
+            alert(`Berhasil mengimpor ${importedCount} data peserta didik dari Excel!`);
+        } catch (err) {
+            console.error(err);
+            alert("Gagal membaca file Excel. Pastikan menggunakan template yang disediakan.");
+        } finally {
+            event.target.value = "";
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+// 3. UNDUH FORM NILAI RAPOR EXCEL (TERISI OTOMATIS DAFTAR SISWA & MAPEL)
+function downloadFormNilaiExcel() {
+    if (typeof XLSX === 'undefined') return alert("Pustaka Excel belum termuat.");
+
+    const activeKelas = (typeof currentUser !== 'undefined' && currentUser?.role === 'WALI')
+        ? currentUser.kelas
+        : (document.getElementById('filter-adm-kelas')?.value || 'SEMUA');
+
+    const listSiswa = appData.siswa.filter(s => activeKelas === 'SEMUA' || s.kelas === activeKelas);
+    if (listSiswa.length === 0) {
+        return alert("Belum ada data siswa pada kelas yang dipilih. Tambahkan siswa terlebih dahulu.");
+    }
+
+    const daftarMapel = (typeof MAPEL_LIST !== 'undefined') ? MAPEL_LIST : [
+        { id: 'agama', nama: 'Pendidikan Agama & Budi Pekerti' },
+        { id: 'pancasila', nama: 'Pendidikan Pancasila' },
+        { id: 'bindo', nama: 'Bahasa Indonesia' },
+        { id: 'mtk', nama: 'Matematika' },
+        { id: 'ipas', nama: 'IPAS' },
+        { id: 'pjok', nama: 'PJOK' },
+        { id: 'seni', nama: 'Seni Budaya' },
+        { id: 'bing', nama: 'Bahasa Inggris' },
+        { id: 'mulok', nama: 'Muatan Lokal' }
+    ];
+
+    const headers = ["No", "Kelas", "NISN", "Nama Peserta Didik", "Kode Mapel", "Mata Pelajaran", "UH 1", "UH 2", "UH 3", "UTS", "UAS"];
+    const rows = [headers];
+
+    let no = 1;
+    listSiswa.forEach(s => {
+        daftarMapel.forEach(m => {
+            const n = (s.nilai && s.nilai[m.id]) ? s.nilai[m.id] : {};
+            rows.push([
+                no++,
+                s.kelas,
+                String(s.nisn || ""),
+                s.nama,
+                m.id,
+                m.nama,
+                n.uh1 ?? "",
+                n.uh2 ?? "",
+                n.uh3 ?? "",
+                n.uts ?? "",
+                n.uas ?? ""
+            ]);
+        });
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [
+        { wch: 5 },  { wch: 8 },  { wch: 15 }, { wch: 28 },
+        { wch: 13 }, { wch: 32 }, { wch: 8 },  { wch: 8 },
+        { wch: 8 },  { wch: 8 },  { wch: 8 }
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Input Nilai Rapor");
+    XLSX.writeFile(wb, `Form_Nilai_Rapor_Kelas_${activeKelas}.xlsx`);
+}
+
+// 4. IMPOR NILAI RAPOR DARI FILE EXCEL (.XLSX / .XLS)
+function uploadFormNilaiExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+
+            if (rows.length < 2) return alert("File Excel nilai kosong.");
+
+            let updatedRows = 0;
+            for (let i = 1; i < rows.length; i++) {
+                const r = rows[i];
+                const nisn = String(r[2] || "").trim();
+                const nama = String(r[3] || "").trim();
+                const mapelId = String(r[4] || "").trim();
+
+                if (!mapelId || (!nisn && !nama)) continue;
+
+                const siswa = appData.siswa.find(s => (nisn && String(s.nisn).trim() === nisn) || s.nama.toLowerCase() === nama.toLowerCase());
+                if (!siswa) continue;
+
+                if (!siswa.nilai) siswa.nilai = {};
+                const uh1 = r[6] !== "" ? Number(r[6]) : 0;
+                const uh2 = r[7] !== "" ? Number(r[7]) : 0;
+                const uh3 = r[8] !== "" ? Number(r[8]) : 0;
+                const uts = r[9] !== "" ? Number(r[9]) : 0;
+                const uas = r[10] !== "" ? Number(r[10]) : 0;
+
+                const komponen = [uh1, uh2, uh3, uts, uas].filter(v => v > 0);
+                const akhir = komponen.length > 0 ? Math.round(komponen.reduce((a, b) => a + b, 0) / komponen.length) : 0;
+
+                siswa.nilai[mapelId] = {
+                    ...(siswa.nilai[mapelId] || {}),
+                    uh1, uh2, uh3, uts, uas,
+                    akhir: akhir
+                };
+                updatedRows++;
+            }
+
+            saveData();
+            if (typeof renderRaporEditor === 'function') renderRaporEditor();
+            if (typeof renderSiswaTable === 'function') renderSiswaTable();
+            alert(`Berhasil mengimpor ${updatedRows} baris nilai mata pelajaran dari Excel!`);
+        } catch (err) {
+            console.error(err);
+            alert("Gagal memproses file Excel nilai. Pastikan format kolom tidak diubah.");
+        } finally {
+            event.target.value = "";
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
