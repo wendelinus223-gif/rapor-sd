@@ -1,0 +1,293 @@
+<div class="space-y-6">
+    <!-- HEADER & FILTER KELAS TERPUSAT (I - VI) -->
+    <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
+        <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
+            <div>
+                <h2 class="text-lg font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                    <i data-lucide="folder-kanban" class="w-5 h-5 text-blue-400"></i>
+                    Administrasi Kelas Terpadu (SD)
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Pusat pengelolaan Identitas Siswa, Nilai & Cetak Rapor, Absensi Bulanan, dan Arsip Dokumen Kelas
+                </p>
+            </div>
+
+            <div class="flex items-center gap-2.5 bg-slate-900/90 px-3.5 py-2 rounded-xl border border-slate-700">
+                <label for="filter-adm-kelas" class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <i data-lucide="filter" class="w-3.5 h-3.5 text-blue-400"></i>
+                    Filter Kelas:
+                </label>
+                <select id="filter-adm-kelas" onchange="setAdmKelasFilter(this.value)"
+                    class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-blue-400 font-extrabold text-xs focus:outline-none focus:border-blue-500">
+                    <option value="SEMUA">Semua Kelas (I - VI)</option>
+                    <option value="I">Kelas I</option>
+                    <option value="II">Kelas II</option>
+                    <option value="III">Kelas III</option>
+                    <option value="IV">Kelas IV</option>
+                    <option value="V">Kelas V</option>
+                    <option value="VI">Kelas VI</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- NAVIGASI 4 SUB-TAB TERPADU -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <button type="button" id="btn-adm-siswa" onclick="switchAdmSubTab('siswa')"
+                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-md transition-all">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>1. Identitas Siswa</span>
+            </button>
+            <button type="button" id="btn-adm-nilai" onclick="switchAdmSubTab('nilai')"
+                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span>2. Nilai & Cetak Rapor</span>
+            </button>
+            <button type="button" id="btn-adm-absensi" onclick="switchAdmSubTab('absensi')"
+                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                <span>3. Absensi Bulanan</span>
+            </button>
+            <button type="button" id="btn-adm-dokumen" onclick="switchAdmSubTab('dokumen')"
+                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
+                <i data-lucide="file-archive" class="w-4 h-4"></i>
+                <span>4. Arsip Dokumen</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SUB-TAB 1: IDENTITAS PESERTA DIDIK                        -->
+    <!-- ========================================================= -->
+    <div id="sec-adm-siswa" class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase">Daftar Identitas Peserta Didik</h3>
+                <p class="text-xs text-slate-400">Kelola biodata siswa secara manual maupun impor/ekspor kolektif</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openSiswaModal('NEW')"
+                    class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow">
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Siswa
+                </button>
+                <button type="button" onclick="downloadFormBiodataCSV()"
+                    class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form CSV
+                </button>
+                <label class="px-3 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Biodata CSV
+                    <input type="file" accept=".csv" onchange="uploadFormBiodataCSV(event)" class="hidden">
+                </label>
+                <button type="button" onclick="backupIdentitasSiswaExcel('FILTER_AKTIF')"
+                    class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Ekspor Excel
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-slate-900 text-slate-400 uppercase text-[11px]">
+                    <tr>
+                        <th class="p-3 w-12">No</th>
+                        <th class="p-3">Nama Peserta Didik & Kelengkapan</th>
+                        <th class="p-3">NIS / NISN</th>
+                        <th class="p-3">Kelas</th>
+                        <th class="p-3 text-center">Peringkat</th>
+                        <th class="p-3">Jenis Kelamin</th>
+                        <th class="p-3 text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body-siswa" class="divide-y divide-slate-800">
+                    <tr>
+                        <td colspan="7" class="p-4 text-center text-slate-500">Memuat data peserta didik...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SUB-TAB 2: NILAI & CETAK RAPOR                            -->
+    <!-- ========================================================= -->
+    <div id="sec-adm-nilai" class="hidden glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
+        <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
+            <div class="flex-1 min-w-[240px]">
+                <label for="siswa-select" class="block text-xs font-bold text-slate-300 mb-1.5">
+                    Pilih Peserta Didik untuk Input / Cetak Rapor:
+                </label>
+                <select id="siswa-select" onchange="changeSiswaIndex(this.value)"
+                    class="w-full max-w-md px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-xs focus:outline-none focus:border-blue-500">
+                </select>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="downloadFormNilaiCSV()"
+                    class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form Nilai CSV
+                </button>
+                <label class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Nilai CSV
+                    <input type="file" accept=".csv" onchange="uploadFormNilaiCSV(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+
+        <div id="rapor-sheet-editor" class="space-y-4">
+            <p class="text-xs text-slate-400 text-center py-6">Memuat lembar penilaian rapor...</p>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SUB-TAB 3: ABSENSI BULANAN                                -->
+    <!-- ========================================================= -->
+    <div id="sec-adm-absensi" class="hidden glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase">Rekapitulasi Kehadiran Bulanan</h3>
+                <p class="text-xs text-slate-400">Catat ketidakhadiran per bulan dan sinkronkan otomatis ke total 1 semester di Rapor</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">
+                    <label for="adm-absen-bulan" class="text-xs font-bold text-slate-300">Bulan:</label>
+                    <select id="adm-absen-bulan" onchange="changeAbsenBulan(this.value)"
+                        class="bg-slate-950 border border-slate-700 text-blue-400 font-bold text-xs rounded-lg px-2.5 py-1 focus:outline-none">
+                        <option value="Juli">Juli</option>
+                        <option value="Agustus">Agustus</option>
+                        <option value="September">September</option>
+                        <option value="Oktober">Oktober</option>
+                        <option value="November">November</option>
+                        <option value="Desember">Desember</option>
+                        <option value="Januari">Januari</option>
+                        <option value="Februari">Februari</option>
+                        <option value="Maret">Maret</option>
+                        <option value="April">April</option>
+                        <option value="Mei">Mei</option>
+                        <option value="Juni">Juni</option>
+                    </select>
+                </div>
+
+                <button type="button" onclick="saveAbsensiBulanan(false)"
+                    class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Bulan Ini
+                </button>
+                <button type="button" onclick="saveAbsensiBulanan(true)"
+                    class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Simpan & Sinkron ke Rapor
+                </button>
+                <button type="button" onclick="printRekapAbsensiBulanan()"
+                    class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Rekap
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-slate-900 text-slate-400 uppercase text-[11px]">
+                    <tr>
+                        <th class="p-3 w-12">No</th>
+                        <th class="p-3">Nama Peserta Didik</th>
+                        <th class="p-3">NIS / NISN</th>
+                        <th class="p-3 text-center w-28">Sakit (Hari)</th>
+                        <th class="p-3 text-center w-28">Izin (Hari)</th>
+                        <th class="p-3 text-center w-36">Tanpa Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body-adm-absensi" class="divide-y divide-slate-800">
+                    <tr>
+                        <td colspan="6" class="p-4 text-center text-slate-500">Memuat daftar hadir siswa...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SUB-TAB 4: ARSIP DOKUMEN ADMINISTRASI KELAS               -->
+    <!-- ========================================================= -->
+    <div id="sec-adm-dokumen" class="hidden space-y-6">
+        <!-- Form Unggah Dokumen -->
+        <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+            <div class="border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-white uppercase">Unggah Dokumen Administrasi Kelas</h3>
+                <p class="text-xs text-slate-400">Wali kelas dapat mengunggah Modul Ajar, ATP, Jurnal Kelas, atau Daftar Nilai untuk dicetak oleh Admin Sekolah (Maks. 2.5 MB)</p>
+            </div>
+
+            <form id="form-upload-adm" onsubmit="handleUploadAdministrasi(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div>
+                    <label class="block text-slate-400 mb-1">Kelas</label>
+                    <select id="adm-kelas" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                        <option value="I">Kelas I</option>
+                        <option value="II">Kelas II</option>
+                        <option value="III">Kelas III</option>
+                        <option value="IV">Kelas IV</option>
+                        <option value="V">Kelas V</option>
+                        <option value="VI">Kelas VI</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">Kategori Dokumen</label>
+                    <select id="adm-kategori" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                        <option value="Perangkat Pembelajaran (ATP/Modul Ajar)">Perangkat Pembelajaran (ATP/Modul Ajar)</option>
+                        <option value="Program Tahunan & Semester">Program Tahunan & Semester</option>
+                        <option value="Jurnal Harian Mengajar">Jurnal Harian Mengajar</option>
+                        <option value="Daftar Nilai & Analisis Soal">Daftar Nilai & Analisis Soal</option>
+                        <option value="Administrasi Kelas Lainnya">Administrasi Kelas Lainnya</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">Judul Dokumen</label>
+                    <input type="text" id="adm-judul" required placeholder="Contoh: Modul Ajar Matematika Bab 1"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">Pilih File (PDF / Word / Excel)</label>
+                    <input type="file" id="adm-file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv"
+                        class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white">
+                </div>
+
+                <div class="md:col-span-3">
+                    <label class="block text-slate-400 mb-1">Catatan untuk Admin Sekolah (Opsional)</label>
+                    <input type="text" id="adm-catatan" placeholder="Contoh: Mohon dicetak 1 rangkap kertas F4 untuk arsip kelas"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                </div>
+
+                <div class="flex items-end">
+                    <button type="submit"
+                        class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i> Unggah Dokumen
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tabel Daftar Dokumen -->
+        <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+            <h3 class="text-sm font-bold text-white uppercase">Daftar Dokumen Terunggah</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-slate-900 text-slate-400 uppercase text-[11px]">
+                        <tr>
+                            <th class="p-3 w-12">No</th>
+                            <th class="p-3 w-24">Kelas</th>
+                            <th class="p-3">Detail Dokumen</th>
+                            <th class="p-3">Pengunggah & Tanggal</th>
+                            <th class="p-3 text-center">Status Cetak</th>
+                            <th class="p-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body-adm" class="divide-y divide-slate-800">
+                        <tr>
+                            <td colspan="6" class="p-4 text-center text-slate-500">Memuat dokumen administrasi...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
