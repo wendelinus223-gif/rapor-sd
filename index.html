@@ -8,6 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS (Excel .xlsx Generator & Reader) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="antialiased selection:bg-blue-600 selection:text-white bg-slate-950 text-slate-100">
@@ -129,7 +131,7 @@
                     </div>
                 </div>
 
-                <!-- TOP NAVBAR (TERPADU DENGAN ADMINISTRASI KELAS) -->
+                <!-- TOP NAVBAR -->
                 <nav class="hidden md:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-xl border border-slate-800">
                     <button onclick="switchTab('dashboard')" id="top-tab-dashboard" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-white bg-blue-600 shadow-md transition-all">Dashboard</button>
                     <button onclick="switchTab('sampul')" id="top-tab-sampul" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Sampul Rapor</button>
