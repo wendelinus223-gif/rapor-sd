@@ -4,7 +4,7 @@
             <h2 class="text-2xl font-bold text-white tracking-wide flex items-center gap-2">
                 <i data-lucide="book-open" class="w-6 h-6 text-blue-400"></i> Panduan Penggunaan Aplikasi
             </h2>
-            <p class="text-slate-300 text-sm">Petunjuk langkah demi langkah untuk mengoperasikan sistem Rapor SD Multi-Sekolah & Multi-Role Wali Kelas.</p>
+            <p class="text-slate-300 text-sm">Petunjuk langkah demi langkah untuk mengoperasikan sistem Rapor SD Multi-Sekolah & Administrasi Kelas Terpadu.</p>
         </div>
     </div>
 
@@ -16,46 +16,44 @@
             </h3>
             <ul class="text-xs text-slate-300 space-y-2 list-disc list-inside leading-relaxed">
                 <li><strong class="text-white">Registrasi Sekolah:</strong> Klik <em>"+ Daftarkan Sekolah Baru"</em> di modal login, masukkan NPSN unik, Nama Sekolah, dan Password Admin.</li>
-                <li><strong class="text-white">Akun Admin Sekolah:</strong> Login menggunakan <strong>NPSN Sekolah</strong>. Admin memiliki akses penuh ke seluruh kelas, data identitas sekolah, pengaturan password wali kelas, serta pencetakan dokumen resmi.</li>
-                <li><strong class="text-white">Akun Wali Kelas:</strong> Login menggunakan format <strong>NPSN-KELAS</strong> (contoh: <code>50102030-VI</code>) dan password yang dibuatkan Admin. Tampilan otomatis terkunci hanya pada kelas yang diampu.</li>
-                <li><strong class="text-white">Isolasi Database:</strong> Setiap sekolah terisolasi dalam memori lokal, sehingga data antar-sekolah tidak akan saling bercampur.</li>
+                <li><strong class="text-white">Akun Admin Sekolah:</strong> Login menggunakan <strong>NPSN Sekolah</strong>. Admin memiliki akses penuh ke seluruh kelas (I–VI), profil sekolah, pengaturan akun wali kelas, serta pencetakan berkas resmi.</li>
+                <li><strong class="text-white">Akun Wali Kelas:</strong> Login menggunakan format <strong>NPSN-KELAS</strong> (contoh: <code>50102030-VI</code>) dan password dari Admin. Tampilan otomatis terkunci khusus untuk kelas yang diampu.</li>
+                <li><strong class="text-white">Sinkronisasi Cloud & Lokal:</strong> Data sekolah tersimpan rapi dengan isolasi database per NPSN sehingga tidak tercampur dengan sekolah lain.</li>
             </ul>
         </div>
 
-        <!-- 2. Dashboard & Pemantauan Per Kelas -->
+        <!-- 2. Administrasi Kelas Terpadu (Sub-Tab 1 & 2) -->
         <div class="glass-card p-5 rounded-2xl space-y-3">
             <h3 class="text-base font-bold text-emerald-400 flex items-center gap-2 border-b border-slate-700/60 pb-2">
-                <i data-lucide="layout-dashboard" class="w-5 h-5"></i> 2. Dashboard & Monitoring
+                <i data-lucide="folder-kanban" class="w-5 h-5"></i> 2. Identitas Siswa & Input Nilai Rapor
             </h3>
             <ul class="text-xs text-slate-300 space-y-2 list-disc list-inside leading-relaxed">
-                <li><strong class="text-white">Ringkasan Sesuai Peran:</strong> Admin melihat total seluruh siswa sekolah, sedangkan Wali Kelas fokus memantau statistik total siswa di kelasnya.</li>
-                <li><strong class="text-white">Distribusi Predikat:</strong> Memantau pencapaian nilai (Predikat A, B, C, D, E) seluruh mata pelajaran secara grafik visual.</li>
-                <li><strong class="text-white">Kelengkapan Rapor:</strong> Indikator persentase untuk memastikan seluruh komponen nilai siswa telah terisi penuh 100%.</li>
+                <li><strong class="text-white">Sub-Tab 1 (Identitas Siswa):</strong> Tambah/edit biodata siswa secara manual, impor masal melalui template CSV, atau ekspor rekap Excel. Peringkat kelas dihitung otomatis dari rata-rata nilai.</li>
+                <li><strong class="text-white">Sub-Tab 2 (Nilai & Cetak Rapor):</strong> Isikan nilai UH1, UH2, UH3, UTS, dan UAS (atau impor CSV kolektif). Nilai akhir rapor, predikat (A–E), dan deskripsi capaian terisi otomatis.</li>
+                <li><strong class="text-white">Pusat Hak Cetak:</strong> Pencetakan Rapor F4, Sampul, dan Lembar Identitas dipusatkan pada <strong>Akun Admin Sekolah</strong> setelah data wali kelas lengkap.</li>
             </ul>
         </div>
 
-        <!-- 3. Kelola Data Peserta Didik & Wali Kelas -->
+        <!-- 3. Absensi Bulanan & Arsip Dokumen Kelas (Sub-Tab 3 & 4) -->
         <div class="glass-card p-5 rounded-2xl space-y-3">
             <h3 class="text-base font-bold text-amber-400 flex items-center gap-2 border-b border-slate-700/60 pb-2">
-                <i data-lucide="users" class="w-5 h-5"></i> 3. Kelola Siswa & Akun Wali Kelas
+                <i data-lucide="calendar-check" class="w-5 h-5"></i> 3. Absensi Bulanan & Arsip Dokumen Kelas
             </h3>
             <ul class="text-xs text-slate-300 space-y-2 list-disc list-inside leading-relaxed">
-                <li><strong class="text-white">Atur Password Wali:</strong> Pada menu <em>Kelola Wali Kelas</em>, Admin dapat menyesuaikan Nama, NIP, serta menentukan Password login untuk tiap Wali Kelas.</li>
-                <li><strong class="text-white">Input & Impor Biodata CSV:</strong> Tambah/Edit data siswa dapat dilakukan secara manual atau impor masal melalui file template CSV.</li>
-                <li><strong class="text-white">Peringkat Otomatis:</strong> Peringkat akademis dihitung secara otomatis berdasarkan akumulasi total nilai rata-rata tiap siswa di kelasnya.</li>
+                <li><strong class="text-white">Sub-Tab 3 (Absensi Bulanan):</strong> Catat Sakit, Izin, dan Tanpa Keterangan tiap bulan. Klik <em>"Simpan & Sinkron ke Rapor"</em> untuk menjumlahkan otomatis absensi 1 semester ke kolom ketidakhadiran rapor.</li>
+                <li><strong class="text-white">Sub-Tab 4 (Arsip Dokumen):</strong> Wali kelas dapat mengunggah Modul Ajar, ATP, Jurnal Harian, atau Daftar Nilai (PDF/Word/Excel maks. 2.5 MB).</li>
+                <li><strong class="text-white">Status Cetak Admin:</strong> Admin Sekolah dapat mengunduh dokumen unggahan wali kelas dan menandai status dokumen sebagai <em>"Sudah Dicetak Admin"</em>.</li>
             </ul>
         </div>
 
-        <!-- 4. Penilaian Akademik (UH, UTS, UAS) & Cetak Rapor -->
+        <!-- 4. Pengaturan Sekolah & Wali Kelas -->
         <div class="glass-card p-5 rounded-2xl space-y-3">
             <h3 class="text-base font-bold text-purple-400 flex items-center gap-2 border-b border-slate-700/60 pb-2">
-                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i> 4. Kalkulator Nilai & Hak Cetak
+                <i data-lucide="building-2" class="w-5 h-5"></i> 4. Profil Sekolah & Kelola Wali Kelas
             </h3>
             <ul class="text-xs text-slate-300 space-y-2 list-disc list-inside leading-relaxed">
-                <li><strong class="text-white">Komponen Nilai:</strong> Guru mengisikan Nilai Ulangan Harian (UH1, UH2, UH3), UTS (MID), dan UAS per mata pelajaran.</li>
-                <li><strong class="text-white">Rata-Rata Rapor Otomatis:</strong> Nilai Akhir Rapor dihitung secara otomatis dari kalkulasi akumulasi komponen nilai tanpa perlu diketik manual.</li>
-                <li><strong class="text-white">Deskripsi & Predikat Otomatis:</strong> Predikat (A-E), Capaian Kompetensi, dan Rekomendasi Deskripsi langsung tergenerasi otomatis.</li>
-                <li><strong class="text-white">Pusat Hak Cetak:</strong> Demi keamanan dan validasi berkas, cetak Rapor F4, Sampul, & Lembar Identitas dipusatkan khusus pada <strong>Akun Admin Sekolah</strong>.</li>
+                <li><strong class="text-white">Identitas Sekolah:</strong> Lengkapi nama Kepala Sekolah, NIP, Tahun Ajaran, Semester, dan Tanggal Rapor agar otomatis tampil di seluruh cetakan F4.</li>
+                <li><strong class="text-white">Kelola Wali Kelas:</strong> Admin menentukan Nama, NIP, dan Password login masing-masing Wali Kelas I s.d. VI.</li>
             </ul>
         </div>
 
@@ -68,7 +66,7 @@
                 <li><strong class="text-white">Fitur Khusus Admin:</strong> Buka menu <em>Pulihkan/Backup Data</em> dan klik <em>"Jalankan Proses Kenaikan Kelas Masal"</em> saat pergantian tahun ajaran.</li>
                 <li><strong class="text-white">Auto-Backup Arsip:</strong> Sistem mengunduh file cadangan JSON riwayat tahun lalu secara otomatis sebelum mutasi berjalan.</li>
                 <li><strong class="text-white">Promosi & Kelulusan:</strong> Siswa Kelas I s.d. V otomatis naik tingkat (I&rarr;II, II&rarr;III, dst.). Siswa Kelas VI dinyatakan <strong>Lulus</strong> dan dikeluarkan dari daftar siswa aktif.</li>
-                <li><strong class="text-white">Reset Nilai:</strong> Tahun Ajaran bertambah otomatis (misal 2026/2027 &rarr; 2027/2028), Semester diatur ke Ganjil, dan database nilai dibersihkan untuk penginputan periode baru.</li>
+                <li><strong class="text-white">Reset Nilai & Absensi:</strong> Tahun Ajaran bertambah otomatis, Semester diatur ke Ganjil, serta nilai dan absensi bulanan dibersihkan untuk periode baru.</li>
             </ul>
         </div>
     </div>
@@ -79,7 +77,7 @@
             <i data-lucide="shield-check" class="w-5 h-5"></i> 6. Pemeliharaan & Backup Data
         </h3>
         <p class="text-xs text-slate-300 leading-relaxed">
-            Data tersimpan secara lokal di peramban (<strong class="text-white">localStorage</strong>). Pastikan Admin Sekolah melakukan <strong class="text-emerald-400">Download Backup JSON</strong> secara berkala agar data tetap aman jika komputer atau peramban dibersihkan.
+            Pastikan Admin Sekolah melakukan <strong class="text-emerald-400">Unduh File Backup (JSON)</strong> secara berkala pada menu <em>Backup & Restore</em> agar seluruh database siswa, nilai, absensi, dan arsip dokumen tetap aman.
         </p>
     </div>
 </div>
