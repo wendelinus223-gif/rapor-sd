@@ -1,6 +1,6 @@
 <div class="space-y-6">
     <!-- HEADER & FILTER KELAS TERPUSAT (I - VI) -->
-    <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
+    <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-6">
         <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
             <div>
                 <h2 class="text-lg font-bold text-white uppercase tracking-wide flex items-center gap-2">
@@ -30,27 +30,58 @@
             </div>
         </div>
 
-        <!-- NAVIGASI 4 SUB-TAB TERPADU -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <!-- NAVIGASI 4 SUB-TAB TERPADU (UKURAN BESAR & WARNA BERBEDA TIAP MENU) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            <!-- SUB-MENU 1: BIRU (IDENTITAS SISWA) -->
             <button type="button" id="btn-adm-siswa" onclick="switchAdmSubTab('siswa')"
-                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-md transition-all">
-                <i data-lucide="users" class="w-4 h-4"></i>
-                <span>1. Identitas Siswa</span>
+                class="adm-sub-btn group flex items-center gap-3.5 p-4 rounded-2xl text-left border transition-all duration-200 bg-gradient-to-br from-blue-600 to-indigo-700 border-blue-400/50 text-white shadow-lg shadow-blue-600/25">
+                <div class="p-3 rounded-xl bg-white/15 text-white shrink-0">
+                    <i data-lucide="users" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-bold uppercase tracking-wider opacity-80">Menu 1</span>
+                    <span class="block text-sm font-extrabold leading-tight mt-0.5">Identitas Siswa</span>
+                    <span class="block text-[11px] opacity-80 mt-0.5">Biodata & Peringkat</span>
+                </div>
             </button>
+
+            <!-- SUB-MENU 2: ZAMRUD / HIJAU (NILAI & CETAK RAPOR) -->
             <button type="button" id="btn-adm-nilai" onclick="switchAdmSubTab('nilai')"
-                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
-                <i data-lucide="award" class="w-4 h-4"></i>
-                <span>2. Nilai & Cetak Rapor</span>
+                class="adm-sub-btn group flex items-center gap-3.5 p-4 rounded-2xl text-left border transition-all duration-200 bg-slate-900/80 border-emerald-500/30 text-emerald-300 hover:bg-emerald-950/50 hover:border-emerald-400/60">
+                <div class="p-3 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
+                    <i data-lucide="award" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-bold uppercase tracking-wider opacity-75">Menu 2</span>
+                    <span class="block text-sm font-extrabold leading-tight mt-0.5">Nilai & Cetak Rapor</span>
+                    <span class="block text-[11px] opacity-75 mt-0.5">UH, UTS, UAS & F4</span>
+                </div>
             </button>
+
+            <!-- SUB-MENU 3: AMBER / KUNING EMAS (ABSENSI BULANAN) -->
             <button type="button" id="btn-adm-absensi" onclick="switchAdmSubTab('absensi')"
-                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
-                <i data-lucide="calendar-check" class="w-4 h-4"></i>
-                <span>3. Absensi Bulanan</span>
+                class="adm-sub-btn group flex items-center gap-3.5 p-4 rounded-2xl text-left border transition-all duration-200 bg-slate-900/80 border-amber-500/30 text-amber-300 hover:bg-amber-950/50 hover:border-amber-400/60">
+                <div class="p-3 rounded-xl bg-amber-500/15 text-amber-400 shrink-0">
+                    <i data-lucide="calendar-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-bold uppercase tracking-wider opacity-75">Menu 3</span>
+                    <span class="block text-sm font-extrabold leading-tight mt-0.5">Absensi Bulanan</span>
+                    <span class="block text-[11px] opacity-75 mt-0.5">Rekap Sakit, Izin, Alpa</span>
+                </div>
             </button>
+
+            <!-- SUB-MENU 4: UNGU / PURPLE (ARSIP DOKUMEN) -->
             <button type="button" id="btn-adm-dokumen" onclick="switchAdmSubTab('dokumen')"
-                class="adm-sub-btn flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
-                <i data-lucide="file-archive" class="w-4 h-4"></i>
-                <span>4. Arsip Dokumen</span>
+                class="adm-sub-btn group flex items-center gap-3.5 p-4 rounded-2xl text-left border transition-all duration-200 bg-slate-900/80 border-purple-500/30 text-purple-300 hover:bg-purple-950/50 hover:border-purple-400/60">
+                <div class="p-3 rounded-xl bg-purple-500/15 text-purple-400 shrink-0">
+                    <i data-lucide="file-archive" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-bold uppercase tracking-wider opacity-75">Menu 4</span>
+                    <span class="block text-sm font-extrabold leading-tight mt-0.5">Arsip Dokumen</span>
+                    <span class="block text-[11px] opacity-75 mt-0.5">Modul Ajar, ATP & Jurnal</span>
+                </div>
             </button>
         </div>
     </div>
@@ -58,10 +89,10 @@
     <!-- ========================================================= -->
     <!-- SUB-TAB 1: IDENTITAS PESERTA DIDIK (FORMAT EXCEL RAPI)    -->
     <!-- ========================================================= -->
-    <div id="sec-adm-siswa" class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+    <div id="sec-adm-siswa" class="glass-card p-6 rounded-2xl border border-blue-500/20 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
             <div>
-                <h3 class="text-sm font-bold text-white uppercase">Daftar Identitas Peserta Didik</h3>
+                <h3 class="text-sm font-bold text-blue-400 uppercase">Daftar Identitas Peserta Didik</h3>
                 <p class="text-xs text-slate-400">Kelola biodata siswa secara manual maupun impor/ekspor kolektif format Excel (.xlsx)</p>
             </div>
 
@@ -110,21 +141,21 @@
     <!-- ========================================================= -->
     <!-- SUB-TAB 2: NILAI & CETAK RAPOR (FORMAT EXCEL RAPI)        -->
     <!-- ========================================================= -->
-    <div id="sec-adm-nilai" class="hidden glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
+    <div id="sec-adm-nilai" class="hidden glass-card p-6 rounded-2xl border border-emerald-500/20 space-y-5">
         <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
             <div class="flex-1 min-w-[240px]">
-                <label for="siswa-select" class="block text-xs font-bold text-slate-300 mb-1.5">
+                <label for="siswa-select" class="block text-xs font-bold text-emerald-400 mb-1.5">
                     Pilih Peserta Didik untuk Input / Cetak Rapor:
                 </label>
                 <select id="siswa-select" onchange="changeSiswaIndex(this.value)"
-                    class="w-full max-w-md px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-xs focus:outline-none focus:border-blue-500">
+                    class="w-full max-w-md px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-xs focus:outline-none focus:border-emerald-500">
                 </select>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="downloadFormNilaiExcel()"
                     class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5">
-                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form Nilai Excel (.xlsx)
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i> Unduh Form Nilai Excel (.xlsx)
                 </button>
                 <label class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Nilai Excel
@@ -141,10 +172,10 @@
     <!-- ========================================================= -->
     <!-- SUB-TAB 3: ABSENSI BULANAN                                -->
     <!-- ========================================================= -->
-    <div id="sec-adm-absensi" class="hidden glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+    <div id="sec-adm-absensi" class="hidden glass-card p-6 rounded-2xl border border-amber-500/20 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
             <div>
-                <h3 class="text-sm font-bold text-white uppercase">Rekapitulasi Kehadiran Bulanan</h3>
+                <h3 class="text-sm font-bold text-amber-400 uppercase">Rekapitulasi Kehadiran Bulanan</h3>
                 <p class="text-xs text-slate-400">Catat ketidakhadiran per bulan dan sinkronkan otomatis ke total 1 semester di Rapor</p>
             </div>
 
@@ -152,7 +183,7 @@
                 <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-700">
                     <label for="adm-absen-bulan" class="text-xs font-bold text-slate-300">Bulan:</label>
                     <select id="adm-absen-bulan" onchange="changeAbsenBulan(this.value)"
-                        class="bg-slate-950 border border-slate-700 text-blue-400 font-bold text-xs rounded-lg px-2.5 py-1 focus:outline-none">
+                        class="bg-slate-950 border border-slate-700 text-amber-400 font-bold text-xs rounded-lg px-2.5 py-1 focus:outline-none">
                         <option value="Juli">Juli</option>
                         <option value="Agustus">Agustus</option>
                         <option value="September">September</option>
@@ -169,7 +200,7 @@
                 </div>
 
                 <button type="button" onclick="saveAbsensiBulanan(false)"
-                    class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
+                    class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
                     <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Bulan Ini
                 </button>
                 <button type="button" onclick="saveAbsensiBulanan(true)"
@@ -209,9 +240,9 @@
     <!-- ========================================================= -->
     <div id="sec-adm-dokumen" class="hidden space-y-6">
         <!-- Form Unggah Dokumen -->
-        <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+        <div class="glass-card p-6 rounded-2xl border border-purple-500/20 space-y-4">
             <div class="border-b border-slate-800 pb-3">
-                <h3 class="text-sm font-bold text-white uppercase">Unggah Dokumen Administrasi Kelas</h3>
+                <h3 class="text-sm font-bold text-purple-400 uppercase">Unggah Dokumen Administrasi Kelas</h3>
                 <p class="text-xs text-slate-400">Wali kelas dapat mengunggah Modul Ajar, ATP, Jurnal Kelas, atau Daftar Nilai untuk dicetak oleh Admin Sekolah (Maks. 2.5 MB)</p>
             </div>
 
@@ -248,7 +279,7 @@
                 <div>
                     <label class="block text-slate-400 mb-1">Pilih File (PDF / Word / Excel)</label>
                     <input type="file" id="adm-file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv"
-                        class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white">
+                        class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white">
                 </div>
 
                 <div class="md:col-span-3">
@@ -259,7 +290,7 @@
 
                 <div class="flex items-end">
                     <button type="submit"
-                        class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow">
+                        class="w-full py-2.5 px-4 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow">
                         <i data-lucide="upload-cloud" class="w-4 h-4"></i> Unggah Dokumen
                     </button>
                 </div>
@@ -267,8 +298,8 @@
         </div>
 
         <!-- Tabel Daftar Dokumen -->
-        <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
-            <h3 class="text-sm font-bold text-white uppercase">Daftar Dokumen Terunggah</h3>
+        <div class="glass-card p-6 rounded-2xl border border-purple-500/20 space-y-4">
+            <h3 class="text-sm font-bold text-purple-400 uppercase">Daftar Dokumen Terunggah</h3>
             <div class="overflow-x-auto rounded-xl border border-slate-800">
                 <table class="w-full text-left text-xs text-slate-300">
                     <thead class="bg-slate-900 text-slate-400 uppercase text-[11px]">
@@ -291,3 +322,61 @@
         </div>
     </div>
 </div>
+2. Pembaruan Fungsi switchAdmSubTab di js/app.js
+Agar efek warna gradien menyala terang hanya pada sub-menu yang sedang dipilih (dan sub-menu lainnya kembali ke mode redup berbingkai warna masing-masing), ganti fungsi switchAdmSubTab di dalam js/app.js dengan kode berikut:
+
+JavaScript
+function switchAdmSubTab(sub) {
+    const sections = ['siswa', 'nilai', 'absensi', 'dokumen'];
+    const themes = {
+        siswa: {
+            active: 'bg-gradient-to-br from-blue-600 to-indigo-700 border-blue-400/50 text-white shadow-lg shadow-blue-600/25',
+            inactive: 'bg-slate-900/80 border-blue-500/30 text-blue-300 hover:bg-blue-950/50 hover:border-blue-400/60',
+            iconActive: 'bg-white/15 text-white',
+            iconInactive: 'bg-blue-500/15 text-blue-400'
+        },
+        nilai: {
+            active: 'bg-gradient-to-br from-emerald-600 to-teal-700 border-emerald-400/50 text-white shadow-lg shadow-emerald-600/25',
+            inactive: 'bg-slate-900/80 border-emerald-500/30 text-emerald-300 hover:bg-emerald-950/50 hover:border-emerald-400/60',
+            iconActive: 'bg-white/15 text-white',
+            iconInactive: 'bg-emerald-500/15 text-emerald-400'
+        },
+        absensi: {
+            active: 'bg-gradient-to-br from-amber-500 to-orange-600 border-amber-300/60 text-white shadow-lg shadow-amber-500/25',
+            inactive: 'bg-slate-900/80 border-amber-500/30 text-amber-300 hover:bg-amber-950/50 hover:border-amber-400/60',
+            iconActive: 'bg-white/15 text-white',
+            iconInactive: 'bg-amber-500/15 text-amber-400'
+        },
+        dokumen: {
+            active: 'bg-gradient-to-br from-purple-600 to-fuchsia-700 border-purple-400/50 text-white shadow-lg shadow-purple-600/25',
+            inactive: 'bg-slate-900/80 border-purple-500/30 text-purple-300 hover:bg-purple-950/50 hover:border-purple-400/60',
+            iconActive: 'bg-white/15 text-white',
+            iconInactive: 'bg-purple-500/15 text-purple-400'
+        }
+    };
+
+    sections.forEach(s => {
+        const secEl = document.getElementById(`sec-adm-${s}`);
+        const btnEl = document.getElementById(`btn-adm-${s}`);
+        const isSelected = (s === sub);
+
+        if (secEl) secEl.classList.toggle('hidden', !isSelected);
+        if (btnEl) {
+            const t = themes[s];
+            btnEl.className = `adm-sub-btn group flex items-center gap-3.5 p-4 rounded-2xl text-left border transition-all duration-200 ${isSelected ? t.active : t.inactive}`;
+            const iconBox = btnEl.querySelector('div:first-child');
+            if (iconBox) {
+                iconBox.className = `p-3 rounded-xl shrink-0 transition-colors ${isSelected ? t.iconActive : t.iconInactive}`;
+            }
+        }
+    });
+
+    if (sub === 'siswa' && typeof renderSiswaTable === 'function') renderSiswaTable();
+    if (sub === 'nilai') {
+        if (typeof renderSiswaDropdown === 'function') renderSiswaDropdown();
+        if (typeof renderRaporEditor === 'function') renderRaporEditor();
+    }
+    if (sub === 'absensi' && typeof renderAbsensiBulananTable === 'function') renderAbsensiBulananTable();
+    if (sub === 'dokumen' && typeof renderAdministrasiTable === 'function') renderAdministrasiTable();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
