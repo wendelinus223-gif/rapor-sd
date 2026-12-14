@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAPOR SEKOLAH DASAR MULTI-SEKOLAH</title>
+    <title>RAPOR SEKOLAH DASAR MULTI-SEKOLAH & SPMB</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons -->
@@ -15,15 +15,28 @@
 <body class="antialiased selection:bg-blue-600 selection:text-white bg-slate-950 text-slate-100">
 
     <!-- LOGIN MODAL MULTI-SEKOLAH & WALI KELAS -->
-    <div id="login-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-        <div class="glass-card w-full max-w-md p-8 rounded-2xl shadow-2xl border border-slate-700/50 relative overflow-hidden">
+    <div id="login-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="glass-card w-full max-w-md p-8 rounded-2xl shadow-2xl border border-slate-700/50 relative overflow-hidden my-auto">
             <div class="absolute -top-12 -right-12 w-32 h-32 bg-blue-600/30 rounded-full blur-2xl"></div>
-            <div class="text-center mb-8 relative">
+            <div class="text-center mb-6 relative">
                 <div class="w-16 h-16 bg-blue-600/20 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-500/30">
                     <i data-lucide="graduation-cap" class="w-8 h-8 text-blue-400"></i>
                 </div>
                 <h1 class="text-2xl font-bold tracking-tight text-white">RAPOR SEKOLAH DASAR</h1>
                 <p class="text-sm text-slate-400 mt-1">Sistem Pencapaian Kompetensi Peserta Didik</p>
+            </div>
+
+            <!-- AKSES PUBLIK: PORTAL SPMB / PPDB (TANPA LOGIN) -->
+            <div class="mb-6 p-3.5 rounded-xl bg-gradient-to-r from-emerald-600/20 to-teal-600/20 border border-emerald-500/40 flex items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs font-extrabold text-emerald-300 uppercase tracking-wide flex items-center gap-1.5">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i> Pendaftaran Murid Baru
+                    </div>
+                    <p class="text-[11px] text-slate-300 mt-0.5">Portal SPMB / PPDB Online untuk Orang Tua &amp; Umum</p>
+                </div>
+                <button type="button" onclick="openPublicSpmbPortal()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-emerald-600/25 shrink-0 transition-all">
+                    Buka SPMB
+                </button>
             </div>
 
             <!-- FORM LOGIN -->
@@ -54,7 +67,7 @@
                     <input type="password" id="confirm-pass" required class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 text-white focus:outline-none focus:border-blue-500 transition-all text-sm" placeholder="Ulangi password baru">
                 </div>
                 <button type="submit" class="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition-all transform active:scale-95 text-sm">
-                    Simpan Password & Masuk
+                    Simpan Password &amp; Masuk
                 </button>
             </form>
 
@@ -65,6 +78,69 @@
                 </button>
             </div>
         </div>
+    </div>
+
+    <!-- PORTAL PUBLIK EKSKLUSIF: SPMB / PPDB (TERKUNCI HANYA MENU SPMB UNTUK UMUM) -->
+    <div id="spmb-public-view" class="hidden min-h-screen flex flex-col bg-slate-950 text-slate-100">
+        <!-- HEADER KHUSUS SPMB PUBLIK (TANPA MENU RAPOR) -->
+        <header class="glass-panel sticky top-0 z-40 border-b border-slate-800 px-4 sm:px-6 py-3.5">
+            <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <img id="pub-spmb-logo" src="assets/img/logo-tutwuri.png" alt="Logo Sekolah" class="h-11 w-auto object-contain bg-white/5 p-1 rounded-xl border border-slate-700" onerror="this.style.display='none'">
+                    <div>
+                        <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-md">
+                            Portal Resmi SPMB / PPDB Online
+                        </span>
+                        <h1 id="pub-spmb-nama-sekolah" class="text-base sm:text-lg font-extrabold text-white tracking-wide mt-0.5">SISTEM PENERIMAAN MURID BARU</h1>
+                        <p id="pub-spmb-alamat-sekolah" class="text-[11px] text-slate-400">Silakan pilih sekolah tujuan untuk melakukan pendaftaran</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="exitPublicSpmbPortal()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold rounded-xl border border-slate-700 inline-flex items-center gap-1.5 transition-all">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Login Guru / Admin
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- KONTEN UTAMA PORTAL SPMB PUBLIK -->
+        <main class="flex-1 p-4 sm:p-6">
+            <div class="max-w-5xl mx-auto space-y-6">
+                <!-- PILIH SEKOLAH TUJUAN (JIKA DIBUKA TANPA PARAMETER ?spmb=NPSN) -->
+                <div id="pub-spmb-school-selector" class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="school" class="w-4 h-4 text-emerald-400"></i> Pilih Sekolah Tujuan Pendaftaran
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Pilih satuan pendidikan yang akan dituju untuk melihat kuota &amp; mengisi formulir.</p>
+                    </div>
+                    <select id="pub-spmb-select-npsn" onchange="selectPublicSpmbSchool(this.value)" class="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-emerald-500 min-w-[260px]">
+                        <option value="">-- Pilih Sekolah --</option>
+                    </select>
+                </div>
+
+                <!-- NAVIGASI TAB PUBLIK SPMB -->
+                <div class="grid grid-cols-3 gap-2 sm:gap-3 bg-slate-900/70 p-1.5 rounded-2xl border border-slate-800">
+                    <button type="button" onclick="switchPublicSpmbTab('info')" id="btn-pub-tab-info" class="pub-spmb-tab py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-md flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="info" class="w-4 h-4"></i> <span>Info &amp; Syarat</span>
+                    </button>
+                    <button type="button" onclick="switchPublicSpmbTab('daftar')" id="btn-pub-tab-daftar" class="pub-spmb-tab py-2.5 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="file-edit" class="w-4 h-4"></i> <span>Formulir Daftar</span>
+                    </button>
+                    <button type="button" onclick="switchPublicSpmbTab('cek')" id="btn-pub-tab-cek" class="pub-spmb-tab py-2.5 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="search-check" class="w-4 h-4"></i> <span>Cek Status &amp; Bukti</span>
+                    </button>
+                </div>
+
+                <!-- AREA DINAMIS KONTEN SPMB PUBLIK (DIISI OLEH app.js) -->
+                <div id="pub-spmb-content" class="space-y-6"></div>
+            </div>
+        </main>
+
+        <footer class="glass-panel border-t border-slate-800 px-6 py-3 text-center text-xs text-slate-400">
+            <span>&copy; 2026 Portal SPMB / PPDB Sekolah Dasar Terintegrasi</span>
+        </footer>
     </div>
 
     <!-- MODAL REGISTRASI SEKOLAH BARU -->
@@ -137,7 +213,8 @@
                     <button onclick="switchTab('sampul')" id="top-tab-sampul" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Sampul Rapor</button>
                     <button onclick="switchTab('identitas-sekolah')" id="top-tab-identitas" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Profil Sekolah</button>
                     <button onclick="switchTab('administrasi')" id="top-tab-administrasi" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Administrasi Kelas</button>
-                    <button onclick="switchTab('backup')" id="top-tab-backup" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Backup & Restore</button>
+                    <button onclick="switchTab('spmb')" id="top-tab-spmb" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">SPMB / PPDB</button>
+                    <button onclick="switchTab('backup')" id="top-tab-backup" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Backup &amp; Restore</button>
                     <button onclick="switchTab('panduan')" id="top-tab-panduan" class="tab-btn px-4 py-2 text-xs font-medium rounded-lg text-slate-400 hover:text-white transition-all">Panduan</button>
                 </nav>
 
@@ -173,7 +250,7 @@
                     </div>
 
                     <div>
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-3 px-2">DATA SEKOLAH & WALI</p>
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-3 px-2">DATA SEKOLAH &amp; WALI</p>
                         <ul class="space-y-1">
                             <li>
                                 <button onclick="switchTab('identitas-sekolah')" id="side-tab-identitas-sekolah" class="side-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-white transition-all">
@@ -189,11 +266,16 @@
                     </div>
 
                     <div>
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-3 px-2">ADMINISTRASI & AKADEMIK</p>
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-3 px-2">ADMINISTRASI &amp; AKADEMIK</p>
                         <ul class="space-y-1">
                             <li>
                                 <button onclick="switchTab('administrasi')" id="side-tab-administrasi" class="side-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-white transition-all">
                                     <i data-lucide="folder-kanban" class="w-4 h-4"></i> Administrasi Kelas
+                                </button>
+                            </li>
+                            <li>
+                                <button onclick="switchTab('spmb')" id="side-tab-spmb" class="side-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-white transition-all">
+                                    <i data-lucide="user-plus" class="w-4 h-4"></i> SPMB / PPDB Online
                                 </button>
                             </li>
                             <li>
