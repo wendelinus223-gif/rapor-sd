@@ -1,0 +1,122 @@
+<div class="space-y-6">
+    <!-- HEADER PANEL PANITIA SPMB -->
+    <div class="glass-card p-6 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+            <div class="p-3 bg-emerald-600/20 border border-emerald-500/30 rounded-2xl text-emerald-400">
+                <i data-lucide="user-plus" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-bold text-white uppercase tracking-wide">Manajemen SPMB / PPDB Online</h2>
+                <p class="text-xs text-slate-400">Kelola pendaftaran murid baru, verifikasi usia otomatis, cetak surat diterima, &amp; migrasi ke Kelas I</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="copyPublicSpmbLink()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/20 inline-flex items-center gap-1.5 transition-all">
+                <i data-lucide="share-2" class="w-4 h-4"></i> Salin Link Pendaftaran (WA)
+            </button>
+            <button type="button" onclick="migrateSpmbToKelas1()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-emerald-600/20 inline-flex items-center gap-1.5 transition-all">
+                <i data-lucide="arrow-right-circle" class="w-4 h-4"></i> Masukkan Diterima ke Kelas I
+            </button>
+        </div>
+    </div>
+
+    <!-- RINGKASAN STATISTIK PENDAFTAR -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="glass-card p-4 rounded-2xl border border-slate-800">
+            <p class="text-xs text-slate-400">Total Pendaftar</p>
+            <p id="spmb-stat-total" class="text-2xl font-black text-white mt-1">0</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5">
+            <p class="text-xs text-amber-300">Menunggu Verifikasi</p>
+            <p id="spmb-stat-pending" class="text-2xl font-black text-amber-400 mt-1">0</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5">
+            <p class="text-xs text-emerald-300">Dinyatakan Diterima</p>
+            <p id="spmb-stat-diterima" class="text-2xl font-black text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border border-blue-500/30 bg-blue-500/5">
+            <p class="text-xs text-blue-300">Sisa Kuota Kelas I</p>
+            <p id="spmb-stat-kuota" class="text-2xl font-black text-blue-400 mt-1">0</p>
+        </div>
+    </div>
+
+    <!-- PENGATURAN PORTAL SPMB SEKOLAH -->
+    <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-bold text-white uppercase flex items-center gap-2">
+                <i data-lucide="settings" class="w-4 h-4 text-blue-400"></i> Pengaturan Portal &amp; Kuota SPMB
+            </h3>
+            <span id="spmb-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                Pendaftaran Dibuka
+            </span>
+        </div>
+
+        <form onsubmit="saveSpmbConfig(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+            <div>
+                <label class="block text-slate-300 font-semibold mb-1">Status Pendaftaran</label>
+                <select id="cfg-spmb-open" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                    <option value="true">DIBUKA (Aktif Menerima Pendaftar)</option>
+                    <option value="false">DITUTUP (Pendaftaran Selesai)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-300 font-semibold mb-1">Kuota Daya Tampung Kelas I</label>
+                <input type="number" id="cfg-spmb-kuota" min="1" value="28" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+            </div>
+            <div>
+                <label class="block text-slate-300 font-semibold mb-1">Tanggal Patokan Hitung Usia</label>
+                <input type="date" id="cfg-spmb-patokan" value="2027-07-01" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+            </div>
+            <div>
+                <label class="block text-slate-300 font-semibold mb-1">No. WhatsApp Panitia SPMB</label>
+                <input type="text" id="cfg-spmb-wa" placeholder="6281234567890" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+            </div>
+            <div class="md:col-span-3">
+                <label class="block text-slate-300 font-semibold mb-1">Informasi Jadwal &amp; Syarat Berkas (Tampil di Portal Publik)</label>
+                <input type="text" id="cfg-spmb-info" placeholder="Contoh: Gelombang I: 1 - 30 Juni 2027. Syarat: Fotokopi Akta Kelahiran, KK, dan Ijazah/Surat Ket. TK." class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+            </div>
+            <div class="flex items-end">
+                <button type="submit" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition-all">
+                    Simpan Pengaturan
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- DAFTAR CALON PESERTA DIDIK (VERIFIKASI & SELEKSI) -->
+    <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-bold text-white uppercase">Daftar Calon Peserta Didik Baru</h3>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="filter-spmb-status" onchange="renderAdminSpmbTable()" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-semibold">
+                    <option value="SEMUA">Semua Status</option>
+                    <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                    <option value="Diterima">Diterima</option>
+                    <option value="Cadangan">Cadangan</option>
+                    <option value="Tidak Diterima">Tidak Diterima</option>
+                </select>
+                <button type="button" onclick="exportSpmbExcel()" class="px-3.5 py-2 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 rounded-xl font-bold inline-flex items-center gap-1.5 transition-all">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Ekspor Excel
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-slate-900 text-slate-400 uppercase">
+                    <tr>
+                        <th class="p-3">No. Reg</th>
+                        <th class="p-3">Nama Calon Siswa &amp; NIK</th>
+                        <th class="p-3">Usia (Per 1 Juli)</th>
+                        <th class="p-3">Jalur &amp; Asal TK</th>
+                        <th class="p-3">Orang Tua &amp; HP</th>
+                        <th class="p-3 text-center">Status Seleksi</th>
+                        <th class="p-3 text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body-spmb" class="divide-y divide-slate-800"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
