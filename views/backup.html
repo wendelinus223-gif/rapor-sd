@@ -3,17 +3,18 @@
         <i data-lucide="database" class="w-5 h-5 text-indigo-400"></i> Backup & Restore Data Aplikasi
     </h2>
 
+    <!-- BARIS 1: BACKUP & RESTORE SELURUH DATA (JSON) -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="p-5 bg-slate-900/60 rounded-xl border border-slate-800 space-y-3">
-            <h3 class="font-bold text-white text-sm">Cadangkan Data (Backup)</h3>
+            <h3 class="font-bold text-white text-sm">Cadangkan Seluruh Data (JSON)</h3>
             <p class="text-xs text-slate-400">Unduh seluruh data aplikasi (Siswa, Sekolah, Wali, Nilai) ke dalam file JSON untuk amankan data.</p>
             <button onclick="backupJSON()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl flex items-center gap-2">
-                <i data-lucide="download" class="w-4 h-4"></i> Unduh File Backup
+                <i data-lucide="download" class="w-4 h-4"></i> Unduh File Backup (JSON)
             </button>
         </div>
 
         <div class="p-5 bg-slate-900/60 rounded-xl border border-slate-800 space-y-3">
-            <h3 class="font-bold text-white text-sm">Pulihkan Data (Restore)</h3>
+            <h3 class="font-bold text-white text-sm">Pulihkan Seluruh Data (JSON)</h3>
             <p class="text-xs text-slate-400">Unggah file JSON backup untuk mengembalikan seluruh data aplikasi.</p>
             <input type="file" id="restore-file" accept=".json" class="hidden" onchange="restoreJSON(event)">
             <button onclick="document.getElementById('restore-file').click()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-2">
@@ -22,7 +23,39 @@
         </div>
     </div>
 
-    <!-- PANEL PROMOSI KENAIKAN KELAS MASAL -->
+    <!-- BARIS 2: BACKUP IDENTITAS PESERTA DIDIK TERSENDIRI (FORMAT EXCEL RAPI) -->
+    <div class="p-5 bg-slate-900/80 rounded-2xl border border-indigo-500/30 space-y-4">
+        <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+            <div class="p-2.5 bg-indigo-500/20 border border-indigo-500/30 rounded-xl text-indigo-400">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Backup Identitas Peserta Didik (Format Excel Rapi)</h3>
+                <p class="text-xs text-slate-400">Unduh khusus data identitas lengkap peserta didik per kelas atau semua kelas ke file Excel (`.xls`) yang sudah tertata rapi.</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2 bg-slate-950 px-3 py-2 rounded-xl border border-slate-700">
+                <span class="text-xs text-slate-400 font-medium">Pilih Kelas:</span>
+                <select id="backup-identitas-kelas" class="bg-transparent text-xs font-bold text-white focus:outline-none">
+                    <option value="SEMUA">Semua Kelas (I - VI)</option>
+                    <option value="I">Kelas I</option>
+                    <option value="II">Kelas II</option>
+                    <option value="III">Kelas III</option>
+                    <option value="IV">Kelas IV</option>
+                    <option value="V">Kelas V</option>
+                    <option value="VI">Kelas VI</option>
+                </select>
+            </div>
+
+            <button onclick="backupIdentitasSiswaExcel()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-lg shadow-indigo-600/20">
+                <i data-lucide="download" class="w-4 h-4"></i> Unduh Backup Identitas (Excel .xls)
+            </button>
+        </div>
+    </div>
+
+    <!-- BARIS 3: PANEL PROMOSI KENAIKAN KELAS MASAL -->
     <div class="p-6 bg-slate-900/80 rounded-2xl border border-amber-500/30 space-y-4 mt-6">
         <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
             <div class="p-2.5 bg-amber-500/20 border border-amber-500/30 rounded-xl text-amber-400">
