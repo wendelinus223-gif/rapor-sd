@@ -95,7 +95,15 @@ const DEFAULT_SCHOOL_DATA = {
         }
     ],
     administrasi: [],
-    absensiBulanan: {}
+    absensiBulanan: {},
+    spmbConfig: {
+        isOpen: true,
+        kuota: 28,
+        tanggalPatokan: '2027-07-01',
+        waPanitia: '6281239502700',
+        infoSyarat: 'Pendaftaran Murid Baru Kelas I dibuka secara online. Siapkan Akta Kelahiran, Kartu Keluarga (KK), dan Ijazah/Surat Keterangan TK.'
+    },
+    pendaftar: []
 };
 
 // Database Multi-Sekolah + Status Maintenance Global
@@ -176,6 +184,17 @@ function normalizeSchoolData(schoolObj, npsnKey) {
     if (!schoolObj.auth) schoolObj.auth = { pass: 'raporsd', changed: true };
     if (!schoolObj.sekolah) schoolObj.sekolah = { namaSekolah: 'Sekolah', npsn: npsnKey };
 
+    if (!schoolObj.spmbConfig) {
+        schoolObj.spmbConfig = {
+            isOpen: true,
+            kuota: 28,
+            tanggalPatokan: '2027-07-01',
+            waPanitia: schoolObj.waOperator !== '-' ? schoolObj.waOperator : OWNER_WA_NUMBER,
+            infoSyarat: 'Pendaftaran Murid Baru Kelas I dibuka secara online. Siapkan Akta Kelahiran, Kartu Keluarga (KK), dan Ijazah/Surat Keterangan TK.'
+        };
+    }
+    schoolObj.pendaftar = toCleanArray(schoolObj.pendaftar);
+
     schoolObj.siswa = toCleanArray(schoolObj.siswa);
     const usedUids = new Set();
 
@@ -198,7 +217,6 @@ function normalizeSchoolData(schoolObj, npsnKey) {
         schoolObj.absensiBulanan = {};
     }
 
-    // Deduplikasi & penautan data nilai berdasarkan UID / NISN asli
     const rawNilai = toCleanArray(schoolObj.nilai);
     const nilaiMap = new Map();
     const hitungTerisi = (item) => {
@@ -271,6 +289,11 @@ let currentNpsn = sessionStorage.getItem('RAPOR_CURRENT_NPSN') || null;
 let currentUserRole = sessionStorage.getItem('RAPOR_USER_ROLE') || 'admin';
 let currentWaliKelas = sessionStorage.getItem('RAPOR_WALI_KELAS') || null;
 
+// State Mode Publik SPMB
+let isPublicSpmbMode = false;
+let publicSpmbNpsn = null;
+let publicSpmbTab = 'info';
+
 // Pointer 'db' mengarah pada sekolah yang sedang login
 let db = (currentNpsn && multiDb.schools[currentNpsn]) ? multiDb.schools[currentNpsn] : null;
 
@@ -295,7 +318,7 @@ function updateMaintenanceLoginBanner() {
                 <div>
                     <div class="font-extrabold text-amber-300 uppercase tracking-wide mb-0.5">Pemberitahuan Pemeliharaan Sistem</div>
                     <div>${msg}</div>
-                    <div class="text-[10px] text-amber-400/80 mt-1">*Login Admin Sekolah & Wali Kelas ditutup sementara selama proses pembaruan.</div>
+                    <div class="text-[10px] text-amber-400/80 mt-1">*Login Admin Sekolah &amp; Wali Kelas ditutup sementara selama proses pembaruan.</div>
                 </div>
             </div>
         `;
@@ -342,6 +365,12 @@ if (typeof realDB !== 'undefined') {
                 db = multiDb.schools[currentNpsn];
             }
 
+            if (isPublicSpmbMode) {
+                renderPublicSpmbPortal();
+                isFirebaseLoaded = true;
+                return;
+            }
+
             updateMaintenanceLoginBanner();
             enforceMaintenanceKickout();
 
@@ -358,6 +387,8 @@ if (typeof realDB !== 'undefined') {
             } else if (isFirebaseLoaded && db && !isModalOpen && currentUserRole !== 'superadmin') {
                 if (currentTab === 'administrasi' && adminSubTab === 'siswa') {
                     initSiswaTable();
+                } else if (currentTab === 'spmb') {
+                    initAdminSpmbData();
                 }
             }
             isFirebaseLoaded = true;
@@ -493,9 +524,18 @@ function getNamaOrtuWaliRapor(siswa) {
     return '';
 }
 
-// === INISIALISASI APLIKASI ===
+// === INISIALISASI APLIKASI (DETEKSI MODE PUBLIK SPMB OTOMATIS) ===
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    const params = new URLSearchParams(window.location.search);
+    const spmbParam = params.get('spmb') || params.get('ppdb');
+
+    if (spmbParam !== null) {
+        openPublicSpmbPortal(spmbParam.trim());
+        return;
+    }
+
     updateMaintenanceLoginBanner();
     enforceMaintenanceKickout();
     checkAuth();
@@ -531,6 +571,8 @@ document.addEventListener('click', (e) => {
 });
 
 function checkAuth() {
+    if (isPublicSpmbMode) return;
+
     const loggedIn = sessionStorage.getItem('RAPOR_LOGGED_IN');
     const savedRole = sessionStorage.getItem('RAPOR_USER_ROLE');
     const isSuperAdminTest = sessionStorage.getItem('RAPOR_SUPERADMIN_IMPERSONATE') === 'true';
@@ -538,6 +580,7 @@ function checkAuth() {
     if (loggedIn === 'true' && savedRole === 'superadmin') {
         currentUserRole = 'superadmin';
         document.getElementById('login-modal')?.classList.add('hidden');
+        document.getElementById('spmb-public-view')?.classList.add('hidden');
         document.getElementById('main-app')?.classList.remove('hidden');
         return;
     }
@@ -558,9 +601,16 @@ function checkAuth() {
             selectedAdmKelas = currentWaliKelas;
         }
 
+        // Sembunyikan menu SPMB Panitia bagi Wali Kelas (khusus Admin Sekolah)
+        const topSpmb = document.getElementById('top-tab-spmb');
+        const sideSpmb = document.getElementById('side-tab-spmb');
+        if (topSpmb) topSpmb.classList.toggle('hidden', currentUserRole === 'wali');
+        if (sideSpmb) sideSpmb.parentElement?.classList.toggle('hidden', currentUserRole === 'wali');
+
         getSelectedSiswa();
 
         document.getElementById('login-modal')?.classList.add('hidden');
+        document.getElementById('spmb-public-view')?.classList.add('hidden');
         document.getElementById('main-app')?.classList.remove('hidden');
         
         const userDisplay = document.getElementById('user-display');
@@ -578,6 +628,7 @@ function checkAuth() {
         }
     } else {
         document.getElementById('login-modal')?.classList.remove('hidden');
+        document.getElementById('spmb-public-view')?.classList.add('hidden');
         document.getElementById('main-app')?.classList.add('hidden');
         updateMaintenanceLoginBanner();
     }
@@ -658,7 +709,15 @@ function handleRegister(e) {
         siswa: [],
         nilai: [],
         administrasi: [],
-        absensiBulanan: {}
+        absensiBulanan: {},
+        spmbConfig: {
+            isOpen: true,
+            kuota: 28,
+            tanggalPatokan: '2027-07-01',
+            waPanitia: waOperator,
+            infoSyarat: 'Pendaftaran Murid Baru Kelas I dibuka secara online. Siapkan Akta Kelahiran, Kartu Keluarga (KK), dan Ijazah/Surat Keterangan TK.'
+        },
+        pendaftar: []
     };
 
     saveDB('full');
@@ -829,16 +888,16 @@ function logout() {
 }
 
 async function switchTab(tabId) {
+    if (isPublicSpmbMode) return;
     if (currentUserRole === 'superadmin') {
         renderSuperAdminPanel();
         return;
     }
-    if (currentUserRole === 'wali' && tabId === 'identitas-sekolah') {
-        alert("Akses dibatasi. Identitas Sekolah hanya dapat dikelola oleh Admin Sekolah.");
+    if (currentUserRole === 'wali' && (tabId === 'identitas-sekolah' || tabId === 'spmb')) {
+        alert("Akses dibatasi. Menu ini hanya dapat dikelola oleh Admin Sekolah.");
         return;
     }
 
-    // Kompatibilitas otomatis jika ada tombol lama memanggil identitas-siswa atau capaian
     let targetTab = tabId;
     if (tabId === 'identitas-siswa') {
         targetTab = 'administrasi';
@@ -862,13 +921,13 @@ async function switchTab(tabId) {
         }, 150);
     }
 
-    // Pemetaan ID tombol menu atas (Top Navbar)
     const topMap = {
         'dashboard': 'top-tab-dashboard',
         'sampul': 'top-tab-sampul',
         'identitas-sekolah': 'top-tab-identitas',
         'identitas-wali': 'top-tab-identitas',
         'administrasi': 'top-tab-administrasi',
+        'spmb': 'top-tab-spmb',
         'backup': 'top-tab-backup',
         'panduan': 'top-tab-panduan'
     };
@@ -957,7 +1016,7 @@ async function loadView(fileName) {
 }
 
 async function renderView() {
-    if (!db) return;
+    if (!db || isPublicSpmbMode) return;
     normalizeSchoolData(db, currentNpsn);
     const container = document.getElementById('content-container');
     if (!container) return;
@@ -994,6 +1053,10 @@ async function renderView() {
         case 'administrasi':
             container.innerHTML = await loadView('administrasi.html');
             initAdministrasiData();
+            break;
+        case 'spmb':
+            container.innerHTML = await loadView('spmb.html');
+            initAdminSpmbData();
             break;
         case 'backup': 
             container.innerHTML = await loadView('backup.html');
@@ -2356,7 +2419,7 @@ function loadRaporEditor() {
         </div>
 
         <div class="space-y-4">
-            <h3 class="text-sm font-bold text-blue-400 border-b border-slate-700 pb-1">PENILAIAN AKADEMIK & EKSTRAKURIKULER</h3>
+            <h3 class="text-sm font-bold text-blue-400 border-b border-slate-700 pb-1">PENILAIAN AKADEMIK &amp; EKSTRAKURIKULER</h3>
             
             <div class="overflow-x-auto">
                 <p class="text-xs font-bold text-slate-200 mb-2 uppercase">Kolom A : Mata Pelajaran Utama</p>
@@ -2386,7 +2449,7 @@ function loadRaporEditor() {
             </div>
 
             <div class="overflow-x-auto pt-2">
-                <p class="text-xs font-bold text-slate-200 mb-2 uppercase">Kolom B : Muatan Lokal & Seni</p>
+                <p class="text-xs font-bold text-slate-200 mb-2 uppercase">Kolom B : Muatan Lokal &amp; Seni</p>
                 <table class="w-full text-left text-xs text-slate-300 border-collapse">
                     <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]">
                         <tr>
@@ -2737,7 +2800,7 @@ function printRaporF4() {
                         <th width="25%">Mata Pelajaran</th>
                         <th width="7%">Nilai</th>
                         <th width="7%">Predik</th>
-                        <th>Capaian Kompetensi & Rekomendasi Deskripsi</th>
+                        <th>Capaian Kompetensi &amp; Rekomendasi Deskripsi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -2757,7 +2820,7 @@ function printRaporF4() {
                 </tbody>
             </table>
 
-            <div class="title-sec">B. MUATAN LOKAL & SENI</div>
+            <div class="title-sec">B. MUATAN LOKAL &amp; SENI</div>
             <table class="data-table">
                 <thead>
                     <tr>
@@ -2765,7 +2828,7 @@ function printRaporF4() {
                         <th width="25%">Mata Pelajaran</th>
                         <th width="7%">Nilai</th>
                         <th width="7%">Predik</th>
-                        <th>Capaian Kompetensi & Rekomendasi Deskripsi</th>
+                        <th>Capaian Kompetensi &amp; Rekomendasi Deskripsi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -3056,7 +3119,7 @@ function renderAdministrasiDokumen() {
 
         const adminPrintBtn = currentUserRole === 'admin'
             ? `<button type="button" onclick="printOrDownloadAdm('${item.id}', true)" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded">
-                    ${isPdf ? 'Print PDF' : 'Unduh & Print'}
+                    ${isPdf ? 'Print PDF' : 'Unduh &amp; Print'}
                </button>`
             : '';
 
@@ -3417,6 +3480,7 @@ function prosesKenaikanKelasMasal() {
 // === PANEL KONTROL SUPER ADMIN (PEMILIK APLIKASI + MODE MAINTENANCE) ===
 function renderSuperAdminPanel() {
     document.getElementById('login-modal')?.classList.add('hidden');
+    document.getElementById('spmb-public-view')?.classList.add('hidden');
     document.getElementById('main-app')?.classList.remove('hidden');
 
     const userDisplay = document.getElementById('user-display');
@@ -3478,7 +3542,7 @@ function renderSuperAdminPanel() {
                                 : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">NORMAL (ONLINE)</span>`
                             }
                         </div>
-                        <p class="text-xs text-slate-400 mt-1">Aktifkan sebelum mengunggah pembaruan kode agar Admin Sekolah & Wali Kelas tidak bisa login sementara.</p>
+                        <p class="text-xs text-slate-400 mt-1">Aktifkan sebelum mengunggah pembaruan kode agar Admin Sekolah &amp; Wali Kelas tidak bisa login sementara.</p>
                     </div>
                     <button type="button" onclick="toggleMaintenanceMode()" class="px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-lg transition-all ${isMaint ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'}">
                         ${isMaint ? '✅ Nonaktifkan Maintenance (Buka Login)' : '⚠️ Aktifkan Mode Maintenance'}
@@ -3957,7 +4021,6 @@ function uploadFormBiodataCSV(event) {
 
 // =========================================================================
 // FORM BIODATA & NILAI RAPOR DALAM FORMAT EXCEL (.XLSX) RAPI
-// (TERINTEGRASI PENUH DENGAN DATABASE db, UID UNIK & ALL_MAPEL_HEADER)
 // =========================================================================
 
 // 1. UNDUH TEMPLATE EXCEL BIODATA SISWA
@@ -4132,7 +4195,7 @@ function uploadFormBiodataExcel(event) {
     reader.readAsArrayBuffer(file);
 }
 
-// 3. UNDUH FORM NILAI RAPOR EXCEL (TERISI OTOMATIS DAFTAR SISWA & MAPEL)
+// 3. UNDUH FORM NILAI RAPOR EXCEL
 function downloadFormNilaiExcel() {
     if (typeof XLSX === 'undefined') return alert("Pustaka Excel belum termuat.");
     if (!db || !db.sekolah) return alert("Data sekolah belum dimuat.");
@@ -4277,4 +4340,794 @@ function uploadFormNilaiExcel(event) {
         }
     };
     reader.readAsArrayBuffer(file);
+}
+
+// =========================================================================
+// MODUL SPMB / PPDB ONLINE (PORTAL PUBLIK EKSKLUSIF & PANEL PANITIA ADMIN)
+// =========================================================================
+
+// Helper menghitung usia anak per tanggal patokan (misal 1 Juli)
+function hitungUsiaSpmb(tglLahirStr, tglPatokanStr) {
+    if (!tglLahirStr) return { tahun: 0, bulan: 0, hari: 0, label: '-', status: 'Data Belum Lengkap', badgeClass: 'bg-slate-800 text-slate-400' };
+    const lahir = new Date(tglLahirStr);
+    const patokan = new Date(tglPatokanStr || '2027-07-01');
+    if (isNaN(lahir.getTime()) || isNaN(patokan.getTime())) {
+        return { tahun: 0, bulan: 0, hari: 0, label: '-', status: 'Format Tanggal Tidak Valid', badgeClass: 'bg-slate-800 text-slate-400' };
+    }
+
+    let tahun = patokan.getFullYear() - lahir.getFullYear();
+    let bulan = patokan.getMonth() - lahir.getMonth();
+    let hari = patokan.getDate() - lahir.getDate();
+
+    if (hari < 0) {
+        bulan--;
+        const prevMonth = new Date(patokan.getFullYear(), patokan.getMonth(), 0);
+        hari += prevMonth.getDate();
+    }
+    if (bulan < 0) {
+        tahun--;
+        bulan += 12;
+    }
+
+    const label = `${tahun} Thn ${bulan} Bln`;
+    if (tahun >= 7 && tahun <= 12) {
+        return { tahun, bulan, hari, label, status: 'Prioritas Wajib (7-12 Thn)', badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' };
+    } else if (tahun === 6) {
+        return { tahun, bulan, hari, label, status: 'Memenuhi Syarat (6 Thn)', badgeClass: 'bg-blue-500/20 text-blue-300 border border-blue-500/30' };
+    } else if (tahun === 5 && bulan >= 6) {
+        return { tahun, bulan, hari, label, status: 'Syarat Khusus / Rekomendasi (<6 Thn)', badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/30' };
+    } else {
+        return { tahun, bulan, hari, label, status: 'Belum Cukup Usia', badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/30' };
+    }
+}
+
+// 1. MEMBUKA PORTAL PUBLIK SPMB (TERKUNCI HANYA MENU SPMB)
+function openPublicSpmbPortal(npsnTarget) {
+    isPublicSpmbMode = true;
+    document.getElementById('login-modal')?.classList.add('hidden');
+    document.getElementById('register-modal')?.classList.add('hidden');
+    document.getElementById('main-app')?.classList.add('hidden');
+    document.getElementById('spmb-public-view')?.classList.remove('hidden');
+
+    const activeSchools = Object.keys(multiDb.schools || {}).filter(k => multiDb.schools[k]?.status !== 'pending');
+    if (npsnTarget && multiDb.schools[npsnTarget]) {
+        publicSpmbNpsn = npsnTarget;
+    } else if (activeSchools.length === 1) {
+        publicSpmbNpsn = activeSchools[0];
+    } else if (!publicSpmbNpsn && activeSchools.length > 0) {
+        publicSpmbNpsn = activeSchools[0];
+    }
+
+    renderPublicSpmbPortal();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function exitPublicSpmbPortal() {
+    isPublicSpmbMode = false;
+    publicSpmbNpsn = null;
+    if (window.location.search.includes('spmb') || window.location.search.includes('ppdb')) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    document.getElementById('spmb-public-view')?.classList.add('hidden');
+    checkAuth();
+}
+
+function selectPublicSpmbSchool(npsn) {
+    if (!npsn || !multiDb.schools[npsn]) return;
+    publicSpmbNpsn = npsn;
+    renderPublicSpmbPortal();
+}
+
+function switchPublicSpmbTab(tabName) {
+    publicSpmbTab = tabName;
+    ['info', 'daftar', 'cek'].forEach(t => {
+        const btn = document.getElementById(`btn-pub-tab-${t}`);
+        if (!btn) return;
+        if (t === tabName) {
+            btn.className = 'pub-spmb-tab py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-md flex items-center justify-center gap-1.5 transition-all';
+        } else {
+            btn.className = 'pub-spmb-tab py-2.5 px-3 rounded-xl text-xs font-bold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition-all';
+        }
+    });
+    renderPublicSpmbContent();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function renderPublicSpmbPortal() {
+    const schools = multiDb.schools || {};
+    const activeKeys = Object.keys(schools).filter(k => schools[k]?.status !== 'pending');
+
+    const selectEl = document.getElementById('pub-spmb-select-npsn');
+    if (selectEl) {
+        selectEl.innerHTML = activeKeys.map(k => {
+            const sc = schools[k];
+            return `<option value="${k}" ${k === publicSpmbNpsn ? 'selected' : ''}>${sc.sekolah?.namaSekolah || k} (NPSN: ${k})</option>`;
+        }).join('');
+    }
+
+    const selectorCard = document.getElementById('pub-spmb-school-selector');
+    const urlParams = new URLSearchParams(window.location.search);
+    if (selectorCard && urlParams.get('spmb') && schools[urlParams.get('spmb')]) {
+        selectorCard.classList.add('hidden');
+    } else if (selectorCard) {
+        selectorCard.classList.remove('hidden');
+    }
+
+    const sc = publicSpmbNpsn ? normalizeSchoolData(schools[publicSpmbNpsn], publicSpmbNpsn) : null;
+    const elLogo = document.getElementById('pub-spmb-logo');
+    const elNama = document.getElementById('pub-spmb-nama-sekolah');
+    const elAlamat = document.getElementById('pub-spmb-alamat-sekolah');
+
+    if (sc) {
+        if (elLogo) {
+            elLogo.src = sc.sekolah.logoUrl || 'assets/img/logo-tutwuri.png';
+            elLogo.style.display = 'block';
+        }
+        if (elNama) elNama.innerText = sc.sekolah.namaSekolah;
+        if (elAlamat) elAlamat.innerText = `${sc.sekolah.alamat} • NPSN: ${publicSpmbNpsn} • Tahun Ajaran ${sc.sekolah.tahunAjaran}`;
+    }
+
+    renderPublicSpmbContent();
+}
+
+function renderPublicSpmbContent() {
+    const container = document.getElementById('pub-spmb-content');
+    if (!container) return;
+
+    const sc = publicSpmbNpsn ? multiDb.schools[publicSpmbNpsn] : null;
+    if (!sc) {
+        container.innerHTML = `<div class="glass-card p-6 rounded-2xl border border-slate-800 text-center text-xs text-slate-400">Belum ada satuan pendidikan aktif yang tersedia untuk SPMB.</div>`;
+        return;
+    }
+
+    const cfg = sc.spmbConfig || { isOpen: true, kuota: 28, tanggalPatokan: '2027-07-01', waPanitia: OWNER_WA_NUMBER, infoSyarat: '' };
+    const pendaftarList = toCleanArray(sc.pendaftar);
+    const diterimaCount = pendaftarList.filter(p => p.status === 'Diterima').length;
+    const sisaKuota = Math.max(0, (parseInt(cfg.kuota) || 28) - diterimaCount);
+
+    if (publicSpmbTab === 'info') {
+        const waNum = String(cfg.waPanitia || OWNER_WA_NUMBER).replace(/[^0-9]/g, '');
+        const waText = encodeURIComponent(`Halo Panitia SPMB ${sc.sekolah.namaSekolah}, saya ingin bertanya mengenai pendaftaran murid baru.`);
+
+        container.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="glass-card p-5 rounded-2xl border ${cfg.isOpen ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-rose-500/40 bg-rose-500/5'}">
+                    <p class="text-xs text-slate-400">Status Pendaftaran</p>
+                    <p class="text-xl font-black mt-1 ${cfg.isOpen ? 'text-emerald-400' : 'text-rose-400'}">${cfg.isOpen ? 'DIBUKA' : 'DITUTUP'}</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Tahun Ajaran ${sc.sekolah.tahunAjaran}</p>
+                </div>
+                <div class="glass-card p-5 rounded-2xl border border-blue-500/30 bg-blue-500/5">
+                    <p class="text-xs text-slate-400">Daya Tampung / Sisa Kuota</p>
+                    <p class="text-xl font-black text-blue-400 mt-1">${sisaKuota} <span class="text-xs font-normal text-slate-400">/ ${cfg.kuota} Kursi</span></p>
+                    <p class="text-[11px] text-slate-400 mt-1">Total Pendaftar Masuk: ${pendaftarList.length} Calon Siswa</p>
+                </div>
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <p class="text-xs text-slate-400">Bantuan Panitia SPMB</p>
+                        <p class="text-sm font-bold text-white mt-1">Hubungi Operator Sekolah</p>
+                    </div>
+                    <a href="https://wa.me/${waNum}?text=${waText}" target="_blank" class="mt-3 py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl text-center inline-flex items-center justify-center gap-1.5">
+                        <i data-lucide="message-circle" class="w-4 h-4"></i> Chat WhatsApp Panitia
+                    </a>
+                </div>
+            </div>
+
+            <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+                <h3 class="text-sm font-bold text-white uppercase flex items-center gap-2">
+                    <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-400"></i> Ketentuan &amp; Persyaratan Pendaftaran
+                </h3>
+                <p class="text-xs text-slate-300 leading-relaxed bg-slate-900/70 p-4 rounded-xl border border-slate-800">
+                    ${cfg.infoSyarat || 'Silakan mengisi formulir pendaftaran online secara lengkap dan benar.'}
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                        <div class="font-bold text-emerald-400 mb-1">1. Jalur Domisili (Zonasi)</div>
+                        <p class="text-slate-400 text-[11px]">Diperuntukkan bagi calon peserta didik yang berdomisili di dalam wilayah zonasi sekolah sesuai Kartu Keluarga.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                        <div class="font-bold text-blue-400 mb-1">2. Jalur Afirmasi</div>
+                        <p class="text-slate-400 text-[11px]">Diperuntukkan bagi calon peserta didik dari keluarga ekonomi tidak mampu (KIP/PKH) dan penyandang disabilitas.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                        <div class="font-bold text-amber-400 mb-1">3. Jalur Mutasi Orang Tua</div>
+                        <p class="text-slate-400 text-[11px]">Diperuntukkan bagi calon peserta didik yang mengikuti perpindahan tugas orang tua/wali dibuktikan surat penugasan.</p>
+                    </div>
+                </div>
+                ${cfg.isOpen ? `
+                    <div class="pt-2 text-right">
+                        <button type="button" onclick="switchPublicSpmbTab('daftar')" class="px-5 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-emerald-600/20 inline-flex items-center gap-2">
+                            Lanjut Isi Formulir Pendaftaran <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    } else if (publicSpmbTab === 'daftar') {
+        if (!cfg.isOpen) {
+            container.innerHTML = `
+                <div class="glass-card p-8 rounded-2xl border border-rose-500/40 bg-rose-500/5 text-center space-y-3">
+                    <h3 class="text-base font-extrabold text-rose-400 uppercase">Pendaftaran SPMB Sudah Ditutup</h3>
+                    <p class="text-xs text-slate-300">Mohon maaf, masa pendaftaran murid baru pada ${sc.sekolah.namaSekolah} saat ini sedang ditutup.</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
+                <div class="border-b border-slate-800 pb-3">
+                    <h3 class="text-base font-bold text-white uppercase">Formulir Pendaftaran Murid Baru (Kelas I)</h3>
+                    <p class="text-xs text-slate-400">Lengkapi biodata calon peserta didik sesuai Akta Kelahiran &amp; Kartu Keluarga (KK)</p>
+                </div>
+
+                <form onsubmit="submitPublicSpmbForm(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Jalur Pendaftaran *</label>
+                        <select id="pub-f-jalur" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                            <option value="Domisili (Zonasi)">Jalur Domisili (Zonasi)</option>
+                            <option value="Afirmasi">Jalur Afirmasi (KIP / PKH / Disabilitas)</option>
+                            <option value="Mutasi Orang Tua">Jalur Perpindahan Tugas Orang Tua (Mutasi)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">NIK Calon Peserta Didik (16 Digit) *</label>
+                        <input type="text" id="pub-f-nik" required maxlength="16" placeholder="Contoh: 5302011205200001" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Nama Lengkap Calon Peserta Didik *</label>
+                        <input type="text" id="pub-f-nama" required placeholder="Sesuai Akta Kelahiran" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Jenis Kelamin *</label>
+                        <select id="pub-f-jk" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                            <option value="Laki-Laki">Laki-Laki</option>
+                            <option value="Perempuan">Perempuan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Tempat Lahir *</label>
+                        <input type="text" id="pub-f-tempat-lahir" required placeholder="Contoh: Soe" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Tanggal Lahir *</label>
+                        <input type="date" id="pub-f-tgl-lahir" required onchange="previewPublicUsia()" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                        <div id="pub-usia-preview" class="mt-1.5 text-[11px] text-slate-400"></div>
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Agama *</label>
+                        <select id="pub-f-agama" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                            <option value="Kristen Protestan">Kristen Protestan</option>
+                            <option value="Katolik">Katolik</option>
+                            <option value="Islam">Islam</option>
+                            <option value="Hindu">Hindu</option>
+                            <option value="Buddha">Buddha</option>
+                            <option value="Konghucu">Konghucu</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Asal TK / PAUD (Jika Ada)</label>
+                        <input type="text" id="pub-f-tk" placeholder="Contoh: TK Negeri Pembina / Tidak Sekolah TK" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-slate-300 font-semibold mb-1">Alamat Domisili Sesuai Kartu Keluarga (KK) *</label>
+                        <input type="text" id="pub-f-alamat" required placeholder="Nama Jalan, RT/RW, Desa/Kelurahan, Kecamatan" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Nama Ayah Kandung *</label>
+                        <input type="text" id="pub-f-ayah" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Nama Ibu Kandung *</label>
+                        <input type="text" id="pub-f-ibu" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Pekerjaan Ayah / Ibu</label>
+                        <input type="text" id="pub-f-pekerjaan" placeholder="Contoh: Petani / Wiraswasta / PNS" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Nomor WhatsApp Orang Tua / Wali (Aktif) *</label>
+                        <input type="text" id="pub-f-hp" required placeholder="Contoh: 081234567890" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                    </div>
+
+                    <div class="md:col-span-2 pt-3 border-t border-slate-800 flex justify-end">
+                        <button type="submit" class="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold rounded-xl shadow-lg shadow-emerald-600/25 inline-flex items-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4"></i> Kirim Formulir Pendaftaran SPMB
+                        </button>
+                    </div>
+                </form>
+            </div>
+        `;
+    } else if (publicSpmbTab === 'cek') {
+        container.innerHTML = `
+            <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
+                <div class="border-b border-slate-800 pb-3">
+                    <h3 class="text-base font-bold text-white uppercase">Cek Status Seleksi &amp; Cetak Bukti Pendaftaran</h3>
+                    <p class="text-xs text-slate-400">Masukkan Nomor Registrasi (Contoh: SPMB-2027-001) atau NIK Calon Siswa (16 Digit)</p>
+                </div>
+
+                <form onsubmit="handleCekStatusSpmb(event)" class="flex flex-col sm:flex-row gap-3 text-xs">
+                    <input type="text" id="cek-spmb-query" required placeholder="Ketik Nomor Registrasi atau NIK..." class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                    <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl inline-flex items-center justify-center gap-2">
+                        <i data-lucide="search" class="w-4 h-4"></i> Cari Data Pendaftar
+                    </button>
+                </form>
+
+                <div id="cek-spmb-result"></div>
+            </div>
+        `;
+    }
+}
+
+function previewPublicUsia() {
+    const tglLahir = document.getElementById('pub-f-tgl-lahir')?.value;
+    const previewEl = document.getElementById('pub-usia-preview');
+    if (!previewEl || !publicSpmbNpsn) return;
+
+    const sc = multiDb.schools[publicSpmbNpsn];
+    const patokan = sc?.spmbConfig?.tanggalPatokan || '2027-07-01';
+    const usia = hitungUsiaSpmb(tglLahir, patokan);
+
+    previewEl.innerHTML = `Usia per ${patokan}: <strong class="text-white">${usia.label}</strong> • <span class="px-2 py-0.5 rounded text-[10px] font-bold ${usia.badgeClass}">${usia.status}</span>`;
+}
+
+function submitPublicSpmbForm(e) {
+    e.preventDefault();
+    if (!publicSpmbNpsn || !multiDb.schools[publicSpmbNpsn]) return;
+
+    const sc = multiDb.schools[publicSpmbNpsn];
+    if (!Array.isArray(sc.pendaftar)) sc.pendaftar = [];
+
+    const nik = document.getElementById('pub-f-nik').value.trim();
+    const nama = document.getElementById('pub-f-nama').value.trim().toUpperCase();
+    const tglLahir = document.getElementById('pub-f-tgl-lahir').value;
+    const tempatLahir = document.getElementById('pub-f-tempat-lahir').value.trim();
+
+    if (sc.pendaftar.some(p => p.nik === nik)) {
+        alert(`NIK ${nik} sudah terdaftar sebelumnya pada sekolah ini!\nSilakan buka tab "Cek Status / Cetak Bukti" untuk melihat kartu pendaftaran Anda.`);
+        switchPublicSpmbTab('cek');
+        const qInput = document.getElementById('cek-spmb-query');
+        if (qInput) qInput.value = nik;
+        return;
+    }
+
+    const noUrut = sc.pendaftar.length + 1;
+    const tahunPrefix = new Date().getFullYear();
+    const noReg = `SPMB-${tahunPrefix}-${String(noUrut).padStart(3, '0')}`;
+    const tglLahirFmt = new Date(tglLahir).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+    const newPendaftar = {
+        noReg: noReg,
+        tanggalDaftar: new Date().toLocaleDateString('id-ID'),
+        jalur: document.getElementById('pub-f-jalur').value,
+        nik: nik,
+        nama: nama,
+        jk: document.getElementById('pub-f-jk').value,
+        tempatLahir: tempatLahir,
+        tglLahir: tglLahir,
+        ttl: `${tempatLahir}, ${tglLahirFmt}`,
+        agama: document.getElementById('pub-f-agama').value,
+        sekolahAsal: document.getElementById('pub-f-tk').value.trim() || '-',
+        alamat: document.getElementById('pub-f-alamat').value.trim(),
+        ayah: document.getElementById('pub-f-ayah').value.trim(),
+        ibu: document.getElementById('pub-f-ibu').value.trim(),
+        pekerjaanOrtu: document.getElementById('pub-f-pekerjaan').value.trim() || '-',
+        hp: document.getElementById('pub-f-hp').value.trim(),
+        status: 'Menunggu Verifikasi',
+        sudahDimigrasi: false
+    };
+
+    sc.pendaftar.push(newPendaftar);
+    saveDB('full');
+
+    alert(
+        `✅ PENDAFTARAN SPMB BERHASIL DIKIRIM!\n\n` +
+        `• Nomor Registrasi: ${noReg}\n` +
+        `• Nama Calon Siswa: ${nama}\n` +
+        `• Sekolah Tujuan: ${sc.sekolah.namaSekolah}\n\n` +
+        `Simpan Nomor Registrasi Anda untuk mengecek status seleksi dan mencetak Bukti Pendaftaran.`
+    );
+
+    switchPublicSpmbTab('cek');
+    const qInput = document.getElementById('cek-spmb-query');
+    if (qInput) qInput.value = noReg;
+    renderCekStatusCard(newPendaftar);
+}
+
+function handleCekStatusSpmb(e) {
+    e.preventDefault();
+    if (!publicSpmbNpsn || !multiDb.schools[publicSpmbNpsn]) return;
+    const query = (document.getElementById('cek-spmb-query')?.value || '').trim().toLowerCase();
+    const sc = multiDb.schools[publicSpmbNpsn];
+    const pendaftarList = toCleanArray(sc.pendaftar);
+
+    const found = pendaftarList.find(p =>
+        String(p.noReg).toLowerCase() === query ||
+        String(p.nik).toLowerCase() === query
+    );
+
+    const resBox = document.getElementById('cek-spmb-result');
+    if (!resBox) return;
+
+    if (!found) {
+        resBox.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">Data pendaftar dengan Nomor Registrasi / NIK tersebut tidak ditemukan di ${sc.sekolah.namaSekolah}.</div>`;
+        return;
+    }
+
+    renderCekStatusCard(found);
+}
+
+function renderCekStatusCard(p) {
+    const resBox = document.getElementById('cek-spmb-result');
+    if (!resBox || !publicSpmbNpsn) return;
+    const sc = multiDb.schools[publicSpmbNpsn];
+    const usia = hitungUsiaSpmb(p.tglLahir, sc?.spmbConfig?.tanggalPatokan || '2027-07-01');
+
+    const statusColor = p.status === 'Diterima'
+        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+        : p.status === 'Tidak Diterima'
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+            : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+
+    resBox.innerHTML = `
+        <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-700 space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                    <span class="text-[11px] text-slate-400">Nomor Registrasi:</span>
+                    <div class="text-base font-black text-emerald-400 font-mono">${p.noReg}</div>
+                </div>
+                <span class="px-3 py-1.5 rounded-full font-extrabold border ${statusColor}">${p.status.toUpperCase()}</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div><span class="text-slate-400">Nama Calon Siswa:</span> <p class="font-bold text-white">${p.nama}</p></div>
+                <div><span class="text-slate-400">NIK:</span> <p class="font-bold text-white">${p.nik}</p></div>
+                <div><span class="text-slate-400">Tempat, Tanggal Lahir:</span> <p class="font-bold text-white">${p.ttl} (${usia.label})</p></div>
+                <div><span class="text-slate-400">Jalur Pendaftaran:</span> <p class="font-bold text-blue-300">${p.jalur}</p></div>
+                <div><span class="text-slate-400">Nama Orang Tua:</span> <p class="font-bold text-white">${p.ayah} &amp; ${p.ibu}</p></div>
+                <div><span class="text-slate-400">Alamat Domisili:</span> <p class="font-bold text-white">${p.alamat}</p></div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 flex flex-wrap justify-end gap-2">
+                <button type="button" onclick="printBuktiSpmbF4('${publicSpmbNpsn}', '${p.noReg}')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl inline-flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i> Cetak Bukti / Surat Hasil (F4)
+                </button>
+            </div>
+        </div>
+    `;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+// 2. PANEL PANITIA SPMB DI AKUN ADMIN SEKOLAH
+function initAdminSpmbData() {
+    if (!db) return;
+    if (!db.spmbConfig) {
+        db.spmbConfig = {
+            isOpen: true,
+            kuota: 28,
+            tanggalPatokan: '2027-07-01',
+            waPanitia: db.waOperator !== '-' ? db.waOperator : OWNER_WA_NUMBER,
+            infoSyarat: 'Pendaftaran Murid Baru Kelas I dibuka secara online. Siapkan Akta Kelahiran, Kartu Keluarga (KK), dan Ijazah/Surat Keterangan TK.'
+        };
+    }
+    if (!Array.isArray(db.pendaftar)) db.pendaftar = [];
+
+    const cfg = db.spmbConfig;
+    const elOpen = document.getElementById('cfg-spmb-open');
+    const elKuota = document.getElementById('cfg-spmb-kuota');
+    const elPatokan = document.getElementById('cfg-spmb-patokan');
+    const elWa = document.getElementById('cfg-spmb-wa');
+    const elInfo = document.getElementById('cfg-spmb-info');
+    const elBadge = document.getElementById('spmb-status-badge');
+
+    if (elOpen) elOpen.value = String(cfg.isOpen !== false);
+    if (elKuota) elKuota.value = cfg.kuota || 28;
+    if (elPatokan) elPatokan.value = cfg.tanggalPatokan || '2027-07-01';
+    if (elWa) elWa.value = cfg.waPanitia || '';
+    if (elInfo) elInfo.value = cfg.infoSyarat || '';
+
+    if (elBadge) {
+        elBadge.innerText = cfg.isOpen !== false ? 'Pendaftaran Dibuka' : 'Pendaftaran Ditutup';
+        elBadge.className = cfg.isOpen !== false
+            ? 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+            : 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+    }
+
+    const total = db.pendaftar.length;
+    const pending = db.pendaftar.filter(p => p.status === 'Menunggu Verifikasi').length;
+    const diterima = db.pendaftar.filter(p => p.status === 'Diterima').length;
+    const sisaKuota = Math.max(0, (parseInt(cfg.kuota) || 28) - diterima);
+
+    if (document.getElementById('spmb-stat-total')) document.getElementById('spmb-stat-total').innerText = total;
+    if (document.getElementById('spmb-stat-pending')) document.getElementById('spmb-stat-pending').innerText = pending;
+    if (document.getElementById('spmb-stat-diterima')) document.getElementById('spmb-stat-diterima').innerText = diterima;
+    if (document.getElementById('spmb-stat-kuota')) document.getElementById('spmb-stat-kuota').innerText = sisaKuota;
+
+    renderAdminSpmbTable();
+}
+
+function saveSpmbConfig(e) {
+    e.preventDefault();
+    if (!db) return;
+    db.spmbConfig = {
+        isOpen: document.getElementById('cfg-spmb-open')?.value === 'true',
+        kuota: parseInt(document.getElementById('cfg-spmb-kuota')?.value || '28') || 28,
+        tanggalPatokan: document.getElementById('cfg-spmb-patokan')?.value || '2027-07-01',
+        waPanitia: document.getElementById('cfg-spmb-wa')?.value.trim() || '',
+        infoSyarat: document.getElementById('cfg-spmb-info')?.value.trim() || ''
+    };
+    saveDB('full');
+    initAdminSpmbData();
+    alert("Pengaturan Portal SPMB Sekolah berhasil disimpan!");
+}
+
+function copyPublicSpmbLink() {
+    if (!currentNpsn) return;
+    const baseUrl = window.location.origin + window.location.pathname;
+    const spmbUrl = `${baseUrl}?spmb=${currentNpsn}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(spmbUrl).then(() => {
+            alert(
+                `✅ Link Portal SPMB Khusus ${db.sekolah.namaSekolah} berhasil disalin!\n\n` +
+                `${spmbUrl}\n\n` +
+                `Bagikan link ini ke grup WhatsApp Orang Tua / Masyarakat. Masyarakat yang membuka link ini hanya akan mengakses menu SPMB dan tidak dapat masuk ke sistem Rapor.`
+            );
+        });
+    } else {
+        prompt("Salin link pendaftaran SPMB sekolah Anda di bawah ini:", spmbUrl);
+    }
+}
+
+function renderAdminSpmbTable() {
+    const tbody = document.getElementById('table-body-spmb');
+    if (!tbody || !db) return;
+
+    const filterStatus = document.getElementById('filter-spmb-status')?.value || 'SEMUA';
+    const patokan = db.spmbConfig?.tanggalPatokan || '2027-07-01';
+    const list = (db.pendaftar || []).filter(p => filterStatus === 'SEMUA' ? true : p.status === filterStatus);
+
+    if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Belum ada data calon peserta didik untuk filter ini.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = list.map(p => {
+        const usia = hitungUsiaSpmb(p.tglLahir, patokan);
+        const migratedBadge = p.sudahDimigrasi
+            ? `<span class="mt-1 inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">Sudah Masuk Kelas I</span>`
+            : '';
+
+        return `
+            <tr class="hover:bg-slate-900/40">
+                <td class="p-3 font-mono font-bold text-emerald-400">
+                    <div>${p.noReg}</div>
+                    <div class="text-[10px] text-slate-500">${p.tanggalDaftar}</div>
+                </td>
+                <td class="p-3">
+                    <div class="font-bold text-white">${p.nama}</div>
+                    <div class="text-[11px] text-slate-400">NIK: ${p.nik} • ${p.jk}</div>
+                    ${migratedBadge}
+                </td>
+                <td class="p-3">
+                    <div class="font-bold text-white">${usia.label}</div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${usia.badgeClass}">${usia.status}</span>
+                </td>
+                <td class="p-3">
+                    <div class="font-semibold text-blue-300">${p.jalur}</div>
+                    <div class="text-[11px] text-slate-400">Asal: ${p.sekolahAsal}</div>
+                </td>
+                <td class="p-3">
+                    <div class="text-white">${p.ayah} / ${p.ibu}</div>
+                    <div class="text-[11px] text-emerald-400">WA: ${p.hp}</div>
+                </td>
+                <td class="p-3 text-center">
+                    <select onchange="updateStatusPendaftar('${p.noReg}', this.value)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white">
+                        <option value="Menunggu Verifikasi" ${p.status === 'Menunggu Verifikasi' ? 'selected' : ''}>Menunggu Verifikasi</option>
+                        <option value="Diterima" ${p.status === 'Diterima' ? 'selected' : ''}>Diterima</option>
+                        <option value="Cadangan" ${p.status === 'Cadangan' ? 'selected' : ''}>Cadangan</option>
+                        <option value="Tidak Diterima" ${p.status === 'Tidak Diterima' ? 'selected' : ''}>Tidak Diterima</option>
+                    </select>
+                </td>
+                <td class="p-3 text-center space-x-1.5">
+                    <button type="button" onclick="printBuktiSpmbF4('${currentNpsn}', '${p.noReg}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs rounded" title="Cetak Bukti / Surat Diterima">Cetak</button>
+                    <button type="button" onclick="deletePendaftarSpmb('${p.noReg}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-xs rounded" title="Hapus Pendaftar">Hapus</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function updateStatusPendaftar(noReg, newStatus) {
+    if (!db || !Array.isArray(db.pendaftar)) return;
+    const p = db.pendaftar.find(x => x.noReg === noReg);
+    if (!p) return;
+    p.status = newStatus;
+    saveDB('full');
+    initAdminSpmbData();
+}
+
+function deletePendaftarSpmb(noReg) {
+    if (!db || !Array.isArray(db.pendaftar)) return;
+    const idx = db.pendaftar.findIndex(x => x.noReg === noReg);
+    if (idx === -1) return;
+    if (confirm(`Hapus permanen data pendaftar ${db.pendaftar[idx].nama} (${noReg})?`)) {
+        db.pendaftar.splice(idx, 1);
+        saveDB('full');
+        initAdminSpmbData();
+    }
+}
+
+// 3. MIGRASI OTOMATIS 1-KLIK PENDAFTAR "DITERIMA" KE KELAS I DATA INDUK RAPOR
+function migrateSpmbToKelas1() {
+    if (!db) return;
+    if (!Array.isArray(db.pendaftar)) db.pendaftar = [];
+    if (!Array.isArray(db.siswa)) db.siswa = [];
+
+    const kandidat = db.pendaftar.filter(p => p.status === 'Diterima' && !p.sudahDimigrasi);
+    if (kandidat.length === 0) {
+        alert("Tidak ada pendaftar berstatus 'Diterima' yang belum dimasukkan ke Kelas I.");
+        return;
+    }
+
+    if (!confirm(`Masukkan ${kandidat.length} calon peserta didik berstatus 'Diterima' ke Data Siswa Kelas I pada aplikasi Rapor?`)) {
+        return;
+    }
+
+    const tglDiterima = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    let masukCount = 0;
+
+    kandidat.forEach((p, idx) => {
+        const alreadyExists = db.siswa.some(s => s.kelas === 'I' && s.nama.toLowerCase() === p.nama.toLowerCase());
+        if (!alreadyExists) {
+            db.siswa.push({
+                uid: `SIS-${currentNpsn}-I-${Date.now()}-${idx}`,
+                noUrut: db.siswa.length + 1,
+                kelas: 'I',
+                nis: '-',
+                nisn: '-',
+                nama: p.nama,
+                ttl: p.ttl,
+                jk: p.jk,
+                agama: p.agama,
+                statusKeluarga: 'Anak Kandung',
+                anakKe: 1,
+                alamat: p.alamat,
+                telp: p.hp,
+                sekolahAsal: p.sekolahAsal,
+                diterimaKelas: 'I',
+                diterimaTanggal: tglDiterima,
+                ayah: p.ayah,
+                ibu: p.ibu,
+                alamatOrangTua: p.alamat,
+                pekerjaanAyah: p.pekerjaanOrtu || '-',
+                pekerjaanIbu: '-',
+                namaWali: '-',
+                alamatWali: '-',
+                pekerjaanWali: '-'
+            });
+            masukCount++;
+        }
+        p.sudahDimigrasi = true;
+    });
+
+    saveDB('full');
+    initAdminSpmbData();
+    alert(`✅ Migrasi Berhasil!\n\n${masukCount} murid baru telah otomatis terdaftar di Kelas I dan siap dikelola oleh Wali Kelas I maupun Admin Sekolah.`);
+}
+
+// 4. EKSPOR REKAP PENDAFTAR SPMB KE EXCEL
+function exportSpmbExcel() {
+    if (!db || !Array.isArray(db.pendaftar) || db.pendaftar.length === 0) {
+        alert("Belum ada data pendaftar untuk diekspor.");
+        return;
+    }
+    if (typeof XLSX === 'undefined') {
+        alert("Pustaka Excel belum termuat.");
+        return;
+    }
+
+    const patokan = db.spmbConfig?.tanggalPatokan || '2027-07-01';
+    const headers = [
+        "No", "No. Registrasi", "Tanggal Daftar", "Jalur", "NIK", "Nama Lengkap",
+        "Jenis Kelamin", "Tempat, Tanggal Lahir", "Usia (Per 1 Juli)", "Agama",
+        "Asal TK/PAUD", "Alamat Domisili", "Nama Ayah", "Nama Ibu", "No. HP/WA", "Status Seleksi"
+    ];
+
+    const rows = [headers];
+    db.pendaftar.forEach((p, i) => {
+        const usia = hitungUsiaSpmb(p.tglLahir, patokan);
+        rows.push([
+            i + 1, p.noReg, p.tanggalDaftar, p.jalur, p.nik, p.nama,
+            p.jk, p.ttl, usia.label, p.agama,
+            p.sekolahAsal, p.alamat, p.ayah, p.ibu, p.hp, p.status
+        ]);
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Rekap SPMB");
+    const namaSekolahClean = (db.sekolah.namaSekolah || 'SD').replace(/[^a-zA-Z0-9]/g, '_');
+    XLSX.writeFile(wb, `REKAP_SPMB_${namaSekolahClean}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+// 5. CETAK BUKTI PENDAFTARAN / SURAT KETERANGAN DITERIMA (UKURAN F4)
+function printBuktiSpmbF4(npsnTarget, noRegTarget) {
+    const sc = multiDb.schools?.[npsnTarget];
+    if (!sc) return alert("Data sekolah tidak ditemukan.");
+    const p = toCleanArray(sc.pendaftar).find(x => x.noReg === noRegTarget);
+    if (!p) return alert("Data pendaftar tidak ditemukan.");
+
+    const sek = sc.sekolah;
+    const usia = hitungUsiaSpmb(p.tglLahir, sc.spmbConfig?.tanggalPatokan || '2027-07-01');
+    const logoSrc = new URL(sek.logoUrl || 'assets/img/logo-tutwuri.png', window.location.href).href;
+    const isDiterima = p.status === 'Diterima';
+
+    const win = window.open('', '_blank');
+    if (!win) return alert("Pop-up cetak diblokir browser.");
+
+    win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${isDiterima ? 'Surat Keterangan Diterima' : 'Bukti Pendaftaran SPMB'} - ${p.nama}</title>
+            <style>
+                @page { size: 215mm 330mm; margin: 15mm; }
+                body { font-family: 'Times New Roman', serif; font-size: 11.5pt; line-height: 1.45; color: #000; }
+                .kop { width: 100%; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 16px; }
+                .judul { text-align: center; font-weight: bold; font-size: 13pt; text-transform: uppercase; text-decoration: underline; margin-bottom: 4px; }
+                .subjudul { text-align: center; font-size: 11pt; margin-bottom: 18px; }
+                table.bio { width: 100%; border-collapse: collapse; margin: 12px 0; }
+                table.bio td { padding: 5px 6px; vertical-align: top; }
+                .status-box { border: 2px solid #000; padding: 10px; text-align: center; font-weight: bold; font-size: 12pt; margin: 16px 0; background: #f8fafc; }
+                .ttd { width: 100%; margin-top: 30px; text-align: center; }
+            </style>
+        </head>
+        <body onload="window.print()">
+            <table class="kop">
+                <tr>
+                    <td width="15%" style="text-align:center;"><img src="${logoSrc}" style="height:68px;" onerror="this.style.display='none'"></td>
+                    <td style="text-align:center;">
+                        <div style="font-size:12pt; font-weight:bold; text-transform:uppercase;">${sek.pemerintahYayasan}</div>
+                        <div style="font-size:16pt; font-weight:bold; text-transform:uppercase;">${sek.namaSekolah}</div>
+                        <div style="font-size:9.5pt;">${sek.alamat} • NPSN: ${npsnTarget} • ${sek.kodePosTelp}</div>
+                    </td>
+                    <td width="15%"></td>
+                </tr>
+            </table>
+
+            <div class="judul">${isDiterima ? 'SURAT KETERANGAN DITERIMA PESERTA DIDIK BARU' : 'TANDA BUKTI PENDAFTARAN SPMB ONLINE'}</div>
+            <div class="subjudul">Tahun Ajaran ${sek.tahunAjaran} • Nomor Registrasi: <strong>${p.noReg}</strong></div>
+
+            <p>Panitia Sistem Penerimaan Murid Baru (SPMB) <strong>${sek.namaSekolah}</strong> menerangkan bahwa calon peserta didik di bawah ini:</p>
+
+            <table class="bio">
+                <tr><td width="32%">Nomor Registrasi</td><td width="3%">:</td><td><strong>${p.noReg}</strong></td></tr>
+                <tr><td>NIK Calon Peserta Didik</td><td>:</td><td>${p.nik}</td></tr>
+                <tr><td>Nama Lengkap</td><td>:</td><td><strong>${p.nama}</strong></td></tr>
+                <tr><td>Jenis Kelamin</td><td>:</td><td>${p.jk}</td></tr>
+                <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${p.ttl} (Usia: ${usia.label})</td></tr>
+                <tr><td>Agama</td><td>:</td><td>${p.agama}</td></tr>
+                <tr><td>Jalur Pendaftaran</td><td>:</td><td><strong>${p.jalur}</strong></td></tr>
+                <tr><td>Asal TK / PAUD</td><td>:</td><td>${p.sekolahAsal}</td></tr>
+                <tr><td>Nama Orang Tua (Ayah / Ibu)</td><td>:</td><td>${p.ayah} / ${p.ibu}</td></tr>
+                <tr><td>Alamat Domisili</td><td>:</td><td>${p.alamat}</td></tr>
+                <tr><td>Nomor HP / WhatsApp</td><td>:</td><td>${p.hp}</td></tr>
+            </table>
+
+            <div class="status-box">
+                STATUS SELEKSI SAAT INI : <span style="text-transform:uppercase;">${p.status}</span>
+            </div>
+
+            <p style="font-size:10.5pt;"><em>Catatan: Harap membawa bukti cetak ini beserta fotokopi Akta Kelahiran dan Kartu Keluarga (KK) saat melakukan daftar ulang di sekolah.</em></p>
+
+            <table class="ttd">
+                <tr>
+                    <td width="50%">Orang Tua / Wali Calon Siswa,<br><br><br><br><strong><u>${p.ayah}</u></strong></td>
+                    <td width="50%">${sek.tempatTanggalCetak}<br>Kepala Sekolah,<br><br><br><br><strong><u>${sek.kepsekNama}</u></strong><br>NIP. ${sek.kepsekNip}</td>
+                </tr>
+            </table>
+        </body>
+        </html>
+    `);
+    win.document.close();
 }
