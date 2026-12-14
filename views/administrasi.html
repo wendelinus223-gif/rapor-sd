@@ -56,13 +56,13 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- SUB-TAB 1: IDENTITAS PESERTA DIDIK                        -->
+    <!-- SUB-TAB 1: IDENTITAS PESERTA DIDIK (FORMAT EXCEL RAPI)    -->
     <!-- ========================================================= -->
     <div id="sec-adm-siswa" class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
             <div>
                 <h3 class="text-sm font-bold text-white uppercase">Daftar Identitas Peserta Didik</h3>
-                <p class="text-xs text-slate-400">Kelola biodata siswa secara manual maupun impor/ekspor kolektif</p>
+                <p class="text-xs text-slate-400">Kelola biodata siswa secara manual maupun impor/ekspor kolektif format Excel (.xlsx)</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
@@ -70,17 +70,17 @@
                     class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow">
                     <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Siswa
                 </button>
-                <button type="button" onclick="downloadFormBiodataCSV()"
+                <button type="button" onclick="downloadFormBiodataExcel()"
                     class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5">
-                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form CSV
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form Excel (.xlsx)
                 </button>
                 <label class="px-3 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Biodata CSV
-                    <input type="file" accept=".csv" onchange="uploadFormBiodataCSV(event)" class="hidden">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Biodata Excel
+                    <input type="file" accept=".xlsx,.xls,.csv" onchange="uploadFormBiodataExcel(event)" class="hidden">
                 </label>
                 <button type="button" onclick="backupIdentitasSiswaExcel('FILTER_AKTIF')"
                     class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5">
-                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Ekspor Excel
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Ekspor Rekap Excel
                 </button>
             </div>
         </div>
@@ -108,7 +108,7 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- SUB-TAB 2: NILAI & CETAK RAPOR                            -->
+    <!-- SUB-TAB 2: NILAI & CETAK RAPOR (FORMAT EXCEL RAPI)        -->
     <!-- ========================================================= -->
     <div id="sec-adm-nilai" class="hidden glass-card p-6 rounded-2xl border border-slate-800 space-y-5">
         <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
@@ -122,13 +122,13 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="downloadFormNilaiCSV()"
+                <button type="button" onclick="downloadFormNilaiExcel()"
                     class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5">
-                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form Nilai CSV
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-blue-400"></i> Unduh Form Nilai Excel (.xlsx)
                 </button>
                 <label class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Nilai CSV
-                    <input type="file" accept=".csv" onchange="uploadFormNilaiCSV(event)" class="hidden">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor Nilai Excel
+                    <input type="file" accept=".xlsx,.xls,.csv" onchange="uploadFormNilaiExcel(event)" class="hidden">
                 </label>
             </div>
         </div>
